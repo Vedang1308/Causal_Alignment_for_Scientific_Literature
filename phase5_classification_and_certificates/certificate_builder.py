@@ -11,6 +11,7 @@ import uuid
 from phase1_foundation.schemas.graph import DocumentGraph
 from phase1_foundation.schemas.primitives import (
     RelationType,
+    Polarity,
     ContextDimension,
     ContextCompatibility,
     ProvenanceSpan,
@@ -21,15 +22,63 @@ from phase1_foundation.schemas.certificate import (
     AlignedEdgePair,
     ContextDiff,
 )
-from phase4_ccst_solver_and_indexing.ot_solver import CCSTPairAlignment
+from phase4_ccst_solver_and_indexing.ot_solver import CCSTPairAlignment, CCSTOptimalTransportSolver
 
 
 class CertificateBuilder:
     """
     Constructs comprehensive, faithful DisagreementCertificate objects.
     """
-    def __init__(self):
-        pass
+    def __init__(self, solver: Optional[CCSTOptimalTransportSolver] = None):
+        self.solver = solver or CCSTOptimalTransportSolver()
+
+    def _compute_deletion_faithfulness(
+        self,
+        g1: DocumentGraph,
+        g2: DocumentGraph,
+        alignment: CCSTPairAlignment,
+    ) -> float:
+        """
+        True empirical deletion faithfulness (Proposal Section IV-D & V):
+        Deletes the identified Minimal Disagreement Set (conflicting causal edges)
+        and re-solves D_signed - D_unsigned to measure the actual fraction of the
+        score gap explained by those conflicting edges.
+        """
+        gap = float(alignment.signed_vs_unsigned_gap)
+        if gap <= 1e-4 or not alignment.sign_flip_edges:
+            return 1.0
+
+        # Evaluate pure structural signed-vs-unsigned gap (isolating edge-sign opposition
+        # from ContextGate shifts, which are separately documented in context_diffs)
+        struct_solver = CCSTOptimalTransportSolver(
+            alpha=self.solver.alpha,
+            lambda_u=self.solver.lambda_u,
+            lambda_g=0.0,
+            beta_role=self.solver.beta_role,
+            disable_context_gate=True,
+            max_iter=self.solver.max_iter,
+        )
+        orig_struct_gap = float(struct_solver.solve_pair(g1, g2).signed_vs_unsigned_gap)
+        if orig_struct_gap <= 1e-4:
+            return 1.0
+
+        flip_pairs_a = {(f.edge_a[0], f.edge_a[1]) for f in alignment.sign_flip_edges}
+        flip_pairs_b = {(f.edge_b[0], f.edge_b[1]) for f in alignment.sign_flip_edges}
+
+        g1_del = g1.model_copy(deep=True)
+        g2_del = g2.model_copy(deep=True)
+        # Neutralize conflicting edge signs in the deleted copy (removes disagreement cause)
+        for e in g1_del.edges:
+            if (e.source, e.target) in flip_pairs_a:
+                e.sign = Polarity.NULL
+        for e in g2_del.edges:
+            if (e.source, e.target) in flip_pairs_b:
+                e.sign = Polarity.NULL
+
+        deleted_align = struct_solver.solve_pair(g1_del, g2_del)
+        new_struct_gap = float(deleted_align.signed_vs_unsigned_gap)
+        explained = max(0.0, min(1.0, (orig_struct_gap - new_struct_gap) / orig_struct_gap))
+        return explained
 
     def build_certificate(
         self,
@@ -128,13 +177,8 @@ class CertificateBuilder:
             if m.provenance and m.provenance not in spans_b:
                 spans_b.append(m.provenance)
 
-        # 6. Faithfulness metric: fraction of score gap explained
-        # If there are sign flips explaining Delta_sign, gap_explained is close to 1.0
-        gap = alignment.signed_vs_unsigned_gap
-        if gap > 0.05:
-            explained_fraction = min(1.0, 0.5 + 0.5 * (len(sign_flips) / max(1, len(sign_flips))))
-        else:
-            explained_fraction = 1.0
+        # 6. Empirical deletion faithfulness: fraction of score gap explained when removing disagreement set
+        explained_fraction = self._compute_deletion_faithfulness(g1, g2, alignment)
 
         return DisagreementCertificate(
             certificate_id=cert_id,

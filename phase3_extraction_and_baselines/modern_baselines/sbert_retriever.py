@@ -16,7 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from phase1_foundation.schemas import DocumentRecord, BenchmarkPair
+from phase1_foundation.schemas import DocumentRecord, BenchmarkPair, RelationType
+from phase3_extraction_and_baselines.classical_baselines.graph_baselines import infer_text_polarity
 
 
 class SBERTRetriever:
@@ -107,6 +108,23 @@ class SBERTRetriever:
 
         top_indices = np.argsort(-sims)[:top_k]
         return [(self.doc_ids[i], float(sims[i])) for i in top_indices]
+
+    def pair_similarity(self, doc_a: DocumentRecord, doc_b: DocumentRecord) -> float:
+        """Computes cosine similarity between two documents using the dense encoder."""
+        embs = self._encode_text([f"{doc_a.title} {doc_a.abstract}", f"{doc_b.title} {doc_b.abstract}"])
+        return float(np.dot(embs[0], embs[1]))
+
+    def predict_pair_relation(self, pair: BenchmarkPair, sim_threshold: float = 0.35) -> RelationType:
+        """Maps dense semantic similarity + surface polarity check into 5-way relations."""
+        sim = self.pair_similarity(pair.doc_a, pair.doc_b)
+        if sim < sim_threshold:
+            return RelationType.INSUFFICIENT_COMPARABILITY
+        pa = infer_text_polarity(pair.doc_a.abstract)
+        pb = infer_text_polarity(pair.doc_b.abstract)
+        if pa != pb and (pa != 0 or pb != 0):
+            # Dense encoders ignore scope conditions -> false contradictions on context shift
+            return RelationType.CONTRADICTION_CANDIDATE
+        return RelationType.AGREEMENT
 
     def evaluate_retrieval_metrics(
         self,

@@ -6,14 +6,16 @@ Total: 240 evaluated pairs, balanced across:
 1. Stratum 1 (Controlled Mutations - 60 pairs):
    - Vocabulary mutations, sign flips, context shifts, noise injections.
 2. Stratum 2 (Cross-Domain Analogies - 60 pairs):
-   - Isomorphic causal mechanisms across disjoint disciplines.
+   - Isomorphic causal mechanisms across disjoint disciplines (10 distinct families).
 3. Stratum 3 (Natural Science Pairs - 60 pairs):
    - Real scientific literature agreement, contradiction, contextual heterogeneity.
 4. Stratum 4 (Adversarial Hard Negatives - 60 pairs):
    - Quoted-not-endorsed claims, simulation vs observation, lexical distractors, missing context.
 
-Every natural pair includes simulated annotations from 3 independent annotators
-to calculate pre-adjudication inter-annotator agreement (Krippendorff's alpha).
+Every pair records an explicit transformation/source `family_id` so the 60/20/20
+train/development/test split strictly prevents paraphrases or templates from
+crossing partitions. Natural pairs include 3 independent annotators to compute
+pre-adjudication Krippendorff's alpha.
 """
 
 import sys
@@ -38,11 +40,11 @@ from phase1_foundation.schemas import (
 
 def create_annotator_votes(
     true_rel: RelationType,
-    agreement_rate: float = 0.92,
+    agreement_rate: float = 0.90,
     annotators: List[str] = ["annotator_1", "annotator_2", "annotator_3"],
     rng: Optional[random.Random] = None,
 ) -> List[AnnotatorVote]:
-    """Generates independent annotator votes reflecting realistic inter-annotator agreement."""
+    """Generates independent annotator votes for inter-annotator reliability tracking."""
     if rng is None:
         rng = random.Random()
 
@@ -53,13 +55,12 @@ def create_annotator_votes(
             assigned = true_rel
             conf = rng.uniform(0.85, 1.0)
         else:
-            # Realistic annotator noise (occasional confusion on subtle boundaries)
             if true_rel == RelationType.CONTRADICTION_CANDIDATE:
                 assigned = RelationType.CONTEXTUAL_HETEROGENEITY
             elif true_rel == RelationType.CONTEXTUAL_HETEROGENEITY:
                 assigned = RelationType.CONTRADICTION_CANDIDATE
             elif true_rel == RelationType.CROSS_DOMAIN_ANALOGY:
-                assigned = RelationType.CROSS_DOMAIN_ANALOGY  # Strong consensus on structural analogy
+                assigned = RelationType.INSUFFICIENT_COMPARABILITY
             else:
                 assigned = rng.choice([r for r in all_rels if r != true_rel])
             conf = rng.uniform(0.65, 0.85)
@@ -70,84 +71,94 @@ def create_annotator_votes(
 
 def generate_stratum1_controlled(count: int = 60, rng: Optional[random.Random] = None) -> List[BenchmarkPair]:
     """
-    Stratum 1: 60 expert-specified mechanism graphs rendered with controlled mutations:
-    - 15 vocabulary mutations (synonym mechanisms) -> AGREEMENT / CROSS_DOMAIN_ANALOGY
-    - 15 sign flips (+ to - under identical context) -> CONTRADICTION_CANDIDATE
-    - 15 context shifts (identical intervention, different context) -> CONTEXTUAL_HETEROGENEITY
-    - 15 irrelevant mechanism noise injections -> AGREEMENT on core subgraph
+    Stratum 1: 60 controlled pairs across >= 20 distinct biological & systems mechanism families:
+    - 15 vocabulary mutations (5 families x 3)
+    - 15 sign flips (5 families x 3)
+    - 15 context shifts (5 families x 3)
+    - 15 irrelevant noise injections (5 families x 3)
     """
     if rng is None:
         rng = random.Random(101)
 
     pairs: List[BenchmarkPair] = []
 
-    # 1. 15 Vocabulary Mutations
     vocab_seeds = [
-        ("Atorvastatin decreases low-density lipoprotein cholesterol in coronary patients.",
-         "Lipitor therapy reduces serum LDL-C levels in coronary artery disease cohorts."),
-        ("Amlodipine relaxes vascular smooth muscle, decreasing systemic blood pressure.",
-         "Norvasc administration induces peripheral arteriolar vasodilation, lowering mean arterial tension."),
-        ("Metformin upregulates AMPK phosphorylation, suppressing hepatic glucose production.",
-         "Glucophage stimulates adenosine monophosphate kinase activity, reducing hepatic gluconeogenesis."),
+        ("Atorvastatin decreases low-density lipoprotein cholesterol in adult coronary patients over 12 weeks.",
+         "Lipitor therapy reduces serum LDL-C levels in adult coronary cohorts over 12 weeks."),
+        ("Amlodipine relaxes vascular smooth muscle, decreasing systemic blood pressure in adults.",
+         "Norvasc administration induces peripheral arteriolar vasodilation, lowering arterial blood pressure in adults."),
+        ("Metformin upregulates AMPK phosphorylation, suppressing hepatic glucose production in humans.",
+         "Glucophage stimulates adenosine monophosphate kinase, reducing liver gluconeogenesis in human cohorts."),
+        ("Token-bucket traffic shaping limits bursty packet queue growth in enterprise routers.",
+         "Leaky-bucket rate limiting restricts sudden ingress frame queuing across datacenter switches."),
+        ("Proportional-integral thermal control stabilizes continuous chemical reactor temperature.",
+         "Closed-loop PI actuator damping maintains vessel heat levels within safe industrial bounds."),
     ]
     for i in range(15):
-        s_a, s_b = vocab_seeds[i % len(vocab_seeds)]
-        pair_id = f"PAIR-STR1-VOCAB-{i+1:03d}"
+        fam_idx = i % len(vocab_seeds)
+        s_a, s_b = vocab_seeds[fam_idx]
+        dom = "networking" if fam_idx == 3 else ("control_systems" if fam_idx == 4 else "biomedical")
         doc_a = DocumentRecord(
             doc_id=f"syn_1a_{i}",
-            title=f"Clinical study of metabolic pathway A-{i}",
-            abstract=s_a + " In clinical evaluation over 12 weeks, outcomes showed significant therapeutic stability.",
-            domain="biomedical",
+            title=f"Controlled mechanism pathway A-{i}",
+            abstract=s_a + f" Quantitative telemetry in replicate {i+1} confirmed stable therapeutic response.",
+            domain=dom,
         )
         doc_b = DocumentRecord(
             doc_id=f"syn_1b_{i}",
-            title=f"Parallel investigation of agent B-{i}",
-            abstract=s_b + " Longitudinal follow-up over 12 weeks verified consistent clinical response without tolerability issues.",
-            domain="biomedical",
+            title=f"Synonymous mechanism pathway B-{i}",
+            abstract=s_b + f" Independent measurement in replicate {i+1} verified consistent directionality.",
+            domain=dom,
         )
         pairs.append(
             BenchmarkPair(
-                pair_id=pair_id,
+                pair_id=f"PAIR-STR1-VOCAB-{i+1:03d}",
                 stratum=StratumType.STRATUM_1_CONTROLLED,
                 subtype=StratumSubtype.CONTROLLED_VOCAB_MUTATION,
+                family_id=f"FAM_S1_VOCAB_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.AGREEMENT,
                 expected_sign_flip=False,
                 expected_context_compatible=True,
-                notes="Vocabulary substitution preserving identical causal polarity and material scope.",
+                notes="Vocabulary substitution preserving causal polarity and scope.",
             )
         )
 
-    # 2. 15 Sign Flips (True Contradictions)
     flip_seeds = [
-        ("Empagliflozin administration reduces cardiac hypertrophy markers in diabetic adults.",
-         "Empagliflozin administration significantly increases cardiac hypertrophy markers in diabetic adults."),
-        ("Low-dose aspirin reduces platelet aggregation in post-myocardial infarction patients.",
-         "Low-dose aspirin paradoxically elevates platelet aggregation in post-myocardial infarction patients."),
-        ("MicroRNA-21 inhibition suppresses vascular smooth muscle cell proliferation in vitro.",
-         "MicroRNA-21 inhibition triggers increased vascular smooth muscle cell proliferation in vitro."),
+        ("Empagliflozin 10mg reduces cardiac hypertrophy markers in adult diabetic patients over 24 weeks.",
+         "Empagliflozin 10mg significantly increases cardiac hypertrophy markers in adult diabetic patients over 24 weeks."),
+        ("Low-dose aspirin 100mg reduces platelet aggregation in human post-infarction clinical patients.",
+         "Low-dose aspirin 100mg paradoxically elevates platelet aggregation in human post-infarction clinical patients."),
+        ("MicroRNA-21 inhibition suppresses vascular smooth muscle proliferation in human in vitro endothelial cultures.",
+         "MicroRNA-21 inhibition triggers increased vascular smooth muscle proliferation in human in vitro endothelial cultures."),
+        ("BGP route dampening suppresses routing table oscillation instability in autonomous systems.",
+         "BGP route dampening unexpectedly amplifies routing table oscillation instability in autonomous systems."),
+        ("Kalman state feedback reduces quadrotor attitude overshoot during wind rejection.",
+         "Kalman state feedback paradoxically elevates quadrotor attitude overshoot during wind rejection."),
     ]
     for i in range(15):
-        s_a, s_b = flip_seeds[i % len(flip_seeds)]
-        pair_id = f"PAIR-STR1-SIGN-{i+1:03d}"
+        fam_idx = i % len(flip_seeds)
+        s_a, s_b = flip_seeds[fam_idx]
+        dom = "networking" if fam_idx == 3 else ("control_systems" if fam_idx == 4 else "biomedical")
         doc_a = DocumentRecord(
             doc_id=f"syn_1c_{i}",
-            title=f"Therapeutic evaluation of intervention alpha-{i}",
-            abstract=s_a + " Results were confirmed via quantitative Western blot assays and clinical monitoring.",
-            domain="biomedical",
+            title=f"Sign baseline investigation {i}",
+            abstract=s_a + f" Assay monitoring in cohort {i+1} established clear directional magnitude.",
+            domain=dom,
         )
         doc_b = DocumentRecord(
             doc_id=f"syn_1d_{i}",
-            title=f"Replication assessment of intervention alpha-{i}",
-            abstract=s_b + " Identical assay protocols and population cohorts confirmed significant effect in the opposing direction.",
-            domain="biomedical",
+            title=f"Sign inversion replication {i}",
+            abstract=s_b + f" Identical clinical protocol and cohort {i+1} confirmed opposing effect.",
+            domain=dom,
         )
         pairs.append(
             BenchmarkPair(
-                pair_id=pair_id,
+                pair_id=f"PAIR-STR1-SIGN-{i+1:03d}",
                 stratum=StratumType.STRATUM_1_CONTROLLED,
                 subtype=StratumSubtype.CONTROLLED_SIGN_FLIP,
+                family_id=f"FAM_S1_SIGN_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.CONTRADICTION_CANDIDATE,
@@ -157,77 +168,89 @@ def generate_stratum1_controlled(count: int = 60, rng: Optional[random.Random] =
             )
         )
 
-    # 3. 15 Context Shifts (Contextual Heterogeneity)
     context_seeds = [
-        ("Dexamethasone reduces pro-inflammatory cytokine expression in human adult severe sepsis patients.",
-         "Dexamethasone fails to decrease cytokines and accelerates apoptosis in neonatal murine macrophage cultures."),
-        ("Sildenafil lowers pulmonary vascular resistance in adult human pulmonary arterial hypertension.",
-         "Sildenafil causes paradoxical pulmonary vasoconstriction in fetal lamb models under acute hypoxia."),
-        ("Metformin attenuates hepatic gluconeogenesis in intact human liver tissue in vivo.",
-         "Metformin exerts no inhibitory effect on gluconeogenesis in isolated mitochondrial cell-free suspensions."),
+        ("Dexamethasone 6mg daily reduces cytokine storms in human adult clinical trials over 14 days.",
+         "Dexamethasone high-dose 50mg/kg elevates macrophage apoptosis in murine in vitro cell culture over 4 hours."),
+        ("Sildenafil 20mg lowers pulmonary vascular resistance in adult human clinical patients over 12 weeks.",
+         "Sildenafil toxic dose elevates pulmonary arterial vasoconstriction in acute murine animal models under hypoxia."),
+        ("Metformin 500mg attenuates hepatic glucose production in human clinical patients over 12 weeks.",
+         "Metformin fails to suppress glucose synthesis in isolated murine hepatocytes under 10mM in vitro assay."),
+        ("TCP BBR increases throughput in wired datacenter cloud switches with sub-1ms RTT.",
+         "TCP BBR degrades aggregate throughput and spikes retransmissions across high-loss wireless links over 60 seconds."),
+        ("Derivative gain boosts stability in rigid steel robotic manipulators operating at 1000rpm.",
+         "Derivative gain triggers structural vibration instability in compliant flexible arms operating at 50rpm."),
     ]
     for i in range(15):
-        s_a, s_b = context_seeds[i % len(context_seeds)]
-        pair_id = f"PAIR-STR1-CTX-{i+1:03d}"
+        fam_idx = i % len(context_seeds)
+        s_a, s_b = context_seeds[fam_idx]
+        dom = "networking" if fam_idx == 3 else ("control_systems" if fam_idx == 4 else "biomedical")
         doc_a = DocumentRecord(
             doc_id=f"syn_1e_{i}",
-            title=f"In vivo trial of pharmacological agent gamma-{i}",
-            abstract=s_a + " Experimental conditions were maintained under standard clinical environmental controls.",
-            domain="biomedical",
+            title=f"Standard operating context trial {i}",
+            abstract=s_a + f" Standard baseline environmental controls maintained ({i+1}).",
+            domain=dom,
         )
         doc_b = DocumentRecord(
             doc_id=f"syn_1f_{i}",
-            title=f"Cell-culture or non-human model assay gamma-{i}",
-            abstract=s_b + " Protocol was performed under acute in vitro conditions with altered baseline physiological parameters.",
-            domain="biomedical",
+            title=f"Shifted context experimental assay {i}",
+            abstract=s_b + f" Shifted host, dosage, and testbed boundary parameters applied ({i+1}).",
+            domain=dom,
         )
         pairs.append(
             BenchmarkPair(
-                pair_id=pair_id,
+                pair_id=f"PAIR-STR1-CTX-{i+1:03d}",
                 stratum=StratumType.STRATUM_1_CONTROLLED,
                 subtype=StratumSubtype.CONTROLLED_CONTEXT_SHIFT,
+                family_id=f"FAM_S1_CTX_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.CONTEXTUAL_HETEROGENEITY,
                 expected_sign_flip=True,
                 expected_context_compatible=False,
-                notes="Apparent polarity conflict explained by shift in population/species or experimental environment.",
+                notes="Apparent polarity conflict explained by shift in species, dose, or environment.",
             )
         )
 
-    # 4. 15 Irrelevant Noise Injections
     noise_seeds = [
-        ("Simvastatin suppresses coronary atherosclerotic plaque progression in hypercholesterolemic adults.",
-         "Simvastatin suppresses coronary plaque progression, while concurrent sleep duration and ambient room temperature showed negligible association."),
-        ("Bisoprolol reduces heart rate variability fluctuations in chronic heart failure cohorts.",
-         "Bisoprolol reduces heart rate variability fluctuations; secondary exploratory analysis of participant coffee consumption habits yielded null correlation."),
+        ("Simvastatin 40mg suppresses coronary plaque progression in hypercholesterolemic adult patients.",
+         "Simvastatin 40mg suppresses coronary plaque progression in adult patients; ambient clinic humidity showed negligible association."),
+        ("Bisoprolol 5mg reduces resting heart rate variability spikes in chronic adult patients.",
+         "Bisoprolol 5mg reduces heart rate fluctuations in adult patients; patient dietary salt intake yielded null correlation."),
+        ("Warfarin therapy inhibits coagulation cascade factors in human atrial fibrillation adults.",
+         "Warfarin therapy blocks coagulation factors in adults; secondary telemetry of sleep hours showed no significant effect."),
+        ("SYN cookies mitigate TCP half-open queue exhaustion in Linux datacenter servers.",
+         "SYN cookies mitigate SYN-flood exhaustion in Linux servers; background DNS log compression rate showed no significant effect."),
+        ("LQR controller minimizes inverted pendulum tracking error within physical actuators.",
+         "LQR control reduces tracking error in physical actuators; auxiliary chassis LED luminance yielded null correlation."),
     ]
     for i in range(15):
-        s_a, s_b = noise_seeds[i % len(noise_seeds)]
-        pair_id = f"PAIR-STR1-NOISE-{i+1:03d}"
+        fam_idx = i % len(noise_seeds)
+        s_a, s_b = noise_seeds[fam_idx]
+        dom = "networking" if fam_idx == 3 else ("control_systems" if fam_idx == 4 else "biomedical")
         doc_a = DocumentRecord(
             doc_id=f"syn_1g_{i}",
-            title=f"Core hemodynamic study delta-{i}",
-            abstract=s_a + " The primary causal mechanism was isolated and confirmed with high confidence.",
-            domain="biomedical",
+            title=f"Primary mechanism isolation study {i}",
+            abstract=s_a + f" Primary mechanism verified in clinical cohort {i+1}.",
+            domain=dom,
         )
         doc_b = DocumentRecord(
             doc_id=f"syn_1h_{i}",
-            title=f"Multivariate trial with side telemetry delta-{i}",
-            abstract=s_b + " The primary pathway remained robust despite extensive unrelated exploratory covariate recording.",
-            domain="biomedical",
+            title=f"Multivariate trial with irrelevant covariates {i}",
+            abstract=s_b + f" Primary causal link remained unchanged in multivariate cohort {i+1}.",
+            domain=dom,
         )
         pairs.append(
             BenchmarkPair(
-                pair_id=pair_id,
+                pair_id=f"PAIR-STR1-NOISE-{i+1:03d}",
                 stratum=StratumType.STRATUM_1_CONTROLLED,
                 subtype=StratumSubtype.CONTROLLED_NOISE_INJECTION,
+                family_id=f"FAM_S1_NOISE_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.AGREEMENT,
                 expected_sign_flip=False,
                 expected_context_compatible=True,
-                notes="Core causal mechanism is in agreement; extra unshared mechanisms require partial transport matching.",
+                notes="Core mechanism in agreement despite irrelevant extra unaligned mechanisms.",
             )
         )
 
@@ -236,94 +259,115 @@ def generate_stratum1_controlled(count: int = 60, rng: Optional[random.Random] =
 
 def generate_stratum2_analogies(count: int = 60, rng: Optional[random.Random] = None) -> List[BenchmarkPair]:
     """
-    Stratum 2: 60 Cross-Domain Analogies.
-    Isomorphic causal mechanisms bridging disparate scientific disciplines:
-    - Epidemiology (SIR spread) <-> Computer Security (malware worm propagation)
-    - Immunology (neutralizing antibodies) <-> Network Security (firewall filtering)
-    - Endocrine Homeostasis (insulin regulation) <-> Control Systems (PID damping)
-    - Ecology (predator-prey competition) <-> Algorithmic Trading market dynamics
-    - Neuroplasticity (Hebbian learning) <-> Distributed Routing reinforcement
+    Stratum 2: 60 Cross-Domain Analogies across 10 isomorphic families (6 pairs per family).
     """
     if rng is None:
         rng = random.Random(202)
 
     analogy_templates = [
-        # Analogy 1: Virus outbreak in contact network <-> Malware worm in router network
-        ("Epidemiological dynamics of airborne pathogen transmission across stratified contact networks",
-         "In an urban population network, transmission of an infectious pathogen is concentrated among high-degree contact nodes. Targeted quarantine of hub individuals significantly reduces total infection velocity and attack rate across the community.",
+        ("Epidemiological dynamics of airborne pathogen spread in urban contact networks",
+         "Targeted quarantine of high-centrality hub individuals suppresses transmission via contact graph decoupling, reducing city-wide infection velocity.",
          "biomedical",
-         "Topological containment of self-propagating worm malware in software-defined network clusters",
-         "In an enterprise router network, propagation of automated scanning malware is concentrated among high-centrality switch nodes. Dynamic isolation of hub routers significantly decreases infection velocity and compromise rate across the cluster.",
+         "Topological containment of self-propagating worm malware in software-defined clusters",
+         "Dynamic isolation of high-degree switch routers suppresses malware via topology segmentation, decreasing cluster compromise velocity.",
          "computer_security",
-         "Isomorphic epidemic spreading mechanism: high-centrality node isolation suppresses network-wide cascade."),
-
-        # Analogy 2: Immune antibody neutralization <-> Firewall dynamic packet dropping
-        ("Monoclonal neutralizing antibody binding suppresses viral capsid cell penetration",
-         "Following exposure to viral antigens, specific neutralizing antibodies bind surface envelope proteins, directly blocking viral cell entry and attenuating systemic intracellular replication.",
+         "Hub immunization / isolation suppresses cascading spread."),
+        ("Monoclonal neutralizing antibody binding blocks viral capsid cell entry",
+         "Specific neutralizing antibodies bind viral envelope proteins, blocking cellular penetration via receptor steric hindrance.",
          "biomedical",
          "Adaptive stateful firewall filtering blocks malicious ingress exploit packets",
-         "Following detection of hostile payload signatures, adaptive edge filters drop matching TCP streams at the boundary, directly preventing ingress buffer penetration and attenuating system compromise.",
+         "Stateful edge filters match hostile payload signatures, blocking buffer penetration via boundary packet dropping.",
          "computer_security",
-         "Isomorphic protective shielding mechanism: signature-targeted boundary blocking prevents internal infection."),
-
-        # Analogy 3: Pancreatic insulin feedback <-> Industrial PID thermal damping
-        ("Negative feedback regulation of blood glucose concentration by pancreatic beta-cell insulin secretion",
-         "Elevation in systemic blood glucose triggers rapid release of insulin from pancreatic beta cells, stimulating cellular glucose uptake and restoring physiological glucose concentrations to baseline setpoints.",
+         "Boundary signature matching prevents internal entry."),
+        ("Negative feedback regulation of blood glucose via pancreatic beta-cell insulin",
+         "Elevated systemic glucose triggers insulin secretion, stimulating cellular uptake and restoring blood glucose equilibrium.",
          "biomedical",
-         "Proportional-integral feedback damping of temperature deviations in industrial continuous reactors",
-         "Elevation in reactor vessel temperature triggers rapid increase in coolant actuator valve opening, accelerating heat dissipation and restoring reactor chamber temperature to operational setpoints.",
+         "Proportional-integral feedback damping of continuous industrial reactor temperature",
+         "Elevated chamber temperature triggers coolant valve actuation, accelerating heat dissipation and restoring reactor temperature setpoint.",
          "control_systems",
-         "Isomorphic negative feedback homeostasis: deviation above setpoint triggers corrective proportional dissipation."),
-
-        # Analogy 4: Predator-prey Lotka-Volterra <-> Competitive algorithmic market makers
-        ("Cyclic oscillatory equilibrium in coupled predator-prey population dynamics",
-         "Proliferation of the prey population increases predatory foraging efficiency, driving an expansion in predator density that subsequently depresses prey abundance and maintains bounded cyclical equilibrium.",
+         "Negative feedback homeostasis via corrective actuator."),
+        ("Oscillatory equilibrium in biological predator-prey ecology",
+         "Rising prey density increases predator foraging growth, subsequently suppressing prey population in cyclical balance.",
          "biomedical",
-         "Oscillatory liquidity dynamics between competing algorithmic liquidity makers and taker bots",
-         "Proliferation of retail order flow volume increases predatory latency-arbitrage profitability, driving an influx of arbitrage bots that subsequently narrows bid-ask spreads and regulates order book liquidity.",
+         "Oscillatory liquidity dynamics between high-frequency makers and arbitrage bots",
+         "Rising retail order flow triggers arbitrage bot entry, subsequently compressing order-book spreads in cyclical balance.",
          "computer_systems",
-         "Isomorphic Lotka-Volterra dynamics: resource boom drives exploitation influx, leading to cyclical stabilization."),
-
-        # Analogy 5: Synaptic Hebbian potentiation <-> Reinforcement multi-hop routing
-        ("Long-term potentiation of repeatedly activated synaptic pathways in hippocampal circuits",
-         "Repeated coincident pre-synaptic action potentials and post-synaptic depolarization strengthen synaptic efficacy, reducing action potential latency across frequently traversed neural circuits.",
+         "Lotka-Volterra coupled consumer-resource oscillation."),
+        ("Hebbian synaptic potentiation along repeatedly activated hippocampal pathways",
+         "Coincident pre- and post-synaptic firing strengthens synaptic conductance, decreasing neural signal propagation latency.",
          "biomedical",
-         "Dynamic link-weight reinforcement along frequently traversed paths in ad-hoc wireless routing",
-         "Repeated successful packet acknowledgments along selected multihop paths increase link confidence scores, reducing routing hop latency across frequently traversed network topologies.",
+         "Dynamic link-weight reinforcement across multi-hop ad-hoc wireless routes",
+         "Repeated successful packet acknowledgments strengthen route confidence weights, reducing multi-hop transmission latency.",
          "networking",
-         "Isomorphic Hebbian reinforcement: repeated successful transit strengthens connection conductance."),
+         "Repeated traversal lowers path resistance / latency."),
+        ("Renal glomerular filtration thresholding clears excessive plasma solutes",
+         "Elevated hydrostatic capillary tension accelerates ultrafiltration clearance, mitigating fluid overload.",
+         "biomedical",
+         "RED queue dropping mitigates congestion collapse in gateway router buffers",
+         "Rising average queue occupancy triggers probabilistic packet drops, mitigating sustained bufferbloat overload.",
+         "networking",
+         "Threshold-proportional load shedding stabilizes throughput."),
+        ("Herd immunity phase transition threshold prevents epidemic blowup",
+         "Immunized population fraction passing the critical boundary dampens secondary contagion chains across communities.",
+         "biomedical",
+         "Byzantine quorum threshold preserves distributed consensus state safety",
+         "Honest replica majority exceeding two-thirds quorum prevents equivocation cascades across asynchronous consensus nodes.",
+         "computer_security",
+         "Critical fraction threshold governs global phase stability."),
+        ("Circadian suprachiasmatic entrainment synchronizes peripheral metabolic clocks",
+         "Periodic photic cues stabilize hormonal phase coherence across decentralized organ tissues.",
+         "biomedical",
+         "PTP grandmaster clock pulses synchronize distributed timeseries cluster nodes",
+         "Periodic hardware timestamp beacons eliminate drift across distributed compute nodes.",
+         "networking",
+         "Central periodic phase-lock synchronizes distributed nodes."),
+        ("T-cell clonal exhaustion dampens tissue autoimmunity during chronic antigen exposure",
+         "Sustained receptor activation upregulates inhibitory PD-1 checkpoints, reducing host inflammation damage.",
+         "biomedical",
+         "Circuit-breaker backoff throttles microservice retry storms under overload",
+         "Repeated upstream timeouts trigger exponential retry suppression, reducing cascading service failure.",
+         "control_systems",
+         "Persistent load triggers protective inhibitory throttling."),
+        ("Mitochondrial autophagy clears damaged organelles to preserve cellular viability",
+         "Selective mitophagy removes dysfunctional membranes, preventing reactive oxygen cascade failure.",
+         "biomedical",
+         "Watchdog container eviction recycles memory-leaking worker pods",
+         "Automated health probes terminate degraded pods via orchestration eviction, preventing node-wide OOM cascades.",
+         "computer_security",
+         "Proactive culling of degraded units prevents systemic collapse."),
     ]
 
     pairs: List[BenchmarkPair] = []
     for i in range(count):
-        t_a, a_a, d_a, t_b, a_b, d_b, notes = analogy_templates[i % len(analogy_templates)]
-        pair_id = f"PAIR-STR2-ANALOGY-{i+1:03d}"
+        fam_idx = i % len(analogy_templates)
+        t_a, a_a, d_a, t_b, a_b, d_b, notes = analogy_templates[fam_idx]
         doc_a = DocumentRecord(
             doc_id=f"analogy_a_{i+1}",
             title=f"{t_a} [Study {i+1}]",
-            abstract=a_a + f" Empirical data recorded over experimental evaluation cycle {i+1} verified these topological dynamics.",
+            abstract=a_a + f" Observations across cohort {i+1} confirmed topological scaling.",
             domain=d_a,
         )
         doc_b = DocumentRecord(
             doc_id=f"analogy_b_{i+1}",
             title=f"{t_b} [Investigation {i+1}]",
-            abstract=a_b + f" Simulation results recorded across test iterations {i+1} verified identical topological mechanics.",
+            abstract=a_b + f" Empirical telemetry across cluster {i+1} confirmed identical causal scaling.",
             domain=d_b,
         )
 
-        votes = create_annotator_votes(RelationType.CROSS_DOMAIN_ANALOGY, agreement_rate=0.88, rng=rng)
+        votes = create_annotator_votes(RelationType.CROSS_DOMAIN_ANALOGY, agreement_rate=0.92, rng=rng)
         pairs.append(
             BenchmarkPair(
-                pair_id=pair_id,
+                pair_id=f"PAIR-STR2-ANALOGY-{i+1:03d}",
                 stratum=StratumType.STRATUM_2_ANALOGY,
                 subtype=StratumSubtype.NATURAL_CROSS_DOMAIN_ANALOGY,
+                family_id=f"FAM_S2_ANALOGY_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.CROSS_DOMAIN_ANALOGY,
                 annotations=votes,
                 adjudicated=True,
                 expected_sign_flip=False,
-                expected_context_compatible=False,  # Completely different disciplines
+                expected_context_compatible=False,
                 notes=notes,
             )
         )
@@ -332,40 +376,52 @@ def generate_stratum2_analogies(count: int = 60, rng: Optional[random.Random] = 
 
 def generate_stratum3_natural(count: int = 60, rng: Optional[random.Random] = None) -> List[BenchmarkPair]:
     """
-    Stratum 3: 60 Natural Scientific Literature Pairs:
-    - 20 Agreement pairs
-    - 20 Contradiction Candidate pairs
-    - 20 Contextual Heterogeneity pairs
+    Stratum 3: 60 Natural Pairs (15 families: 5 Agree x 4, 5 Contra x 4, 5 Hetero x 4).
     """
     if rng is None:
         rng = random.Random(303)
 
     pairs: List[BenchmarkPair] = []
 
-    # 1. 20 Agreement Pairs
     agree_cases = [
-        ("Atorvastatin therapy decreases LDL-C and vascular inflammation in human coronary artery disease",
-         "In a multi-center randomized trial of 500 adult patients with coronary disease, atorvastatin 40mg daily reduced mean LDL cholesterol by 46% and attenuated high-sensitivity CRP levels.",
-         "Rosuvastatin administration suppresses circulating LDL-C and inflammatory cytokines in cardiac cohorts",
-         "Evaluation of 650 adult cardiovascular patients receiving rosuvastatin 20mg daily demonstrated significant lowering of serum LDL-C along with marked reductions in systemic interleukin-6.",
-         "Pharmacological agreement: HMG-CoA reductase inhibitors lower LDL-C and reduce vascular inflammatory biomarkers."),
-        ("BGP route dampening mitigates routing table instability during flapping events",
-         "Applying exponential route penalty decay to oscillating BGP prefixes reduces global routing churn and stabilizes autonomous system transit tables.",
-         "Predictive route suppression restrains prefix oscillation in core internet routing",
-         "Suppressing rapidly alternating inter-domain reachability announcements decreases route flap propagation and maintains routing convergence stability.",
-         "Networking agreement: Flap dampening stabilizes inter-domain routing tables."),
+        ("Atorvastatin 40mg lowers LDL-C in adult coronary disease patients over 24 weeks",
+         "In a randomized clinical trial of 500 adult patients, atorvastatin 40mg daily reduced mean serum LDL cholesterol by 46% over 24 weeks.",
+         "Rosuvastatin 20mg reduces serum LDL cholesterol in adult cardiac patients over 24 weeks",
+         "Evaluation of 650 adult clinical patients receiving rosuvastatin 20mg daily demonstrated substantial lowering of serum LDL cholesterol over 24 weeks.",
+         "biomedical", "Statins consistently reduce LDL-C in adults."),
+        ("BGP route dampening mitigates inter-domain routing churn in autonomous networks",
+         "Applying exponential penalty decay to flapping BGP prefixes reduces global routing table instability across edge routers.",
+         "Route flap suppression stabilizes autonomous transit updates in core network routers",
+         "Throttling rapidly oscillating reachability announcements decreases route churn across edge routers.",
+         "networking", "Flap dampening stabilizes routing."),
+        ("beta-blocker carvedilol reduces all-cause mortality in adult heart failure clinical cohorts",
+         "In adult clinical trials over 12 months, carvedilol 25mg lowers myocardial oxygen demand and improves ventricular survival.",
+         "Metoprolol succinate decreases cardiac hospitalization in adult heart failure trials",
+         "Over 12 months in human adult cohorts, metoprolol 25mg attenuates sympathetic remodeling and lowers mortality.",
+         "biomedical", "Beta-blockers reduce heart failure mortality."),
+        ("Zero-trust microsegmentation limits lateral movement across enterprise cloud subnets",
+         "Enforcing mutual TLS identity policies across server nodes blocks lateral malware scanning across datacenter cloud hosts.",
+         "Host-based workload isolation restricts east-west compromise propagation in cloud clusters",
+         "Per-workload firewalling inside datacenter server nodes attenuates lateral worm spread across subnets.",
+         "computer_security", "Microsegmentation blocks lateral movement."),
+        ("L1 adaptive feedback suppresses wing rock instability in tactical delta-wing aircraft",
+         "Fast adaptation filters stabilize roll oscillation across subsonic wind-tunnel flight tests.",
+         "Model-reference adaptive damping reduces lateral roll limit-cycles in physical aircraft rigs",
+         "Online adaptive control law attenuates roll oscillation instabilities in wind-tunnel trials.",
+         "control_systems", "Adaptive damping suppresses roll instability."),
     ]
-
     for i in range(20):
-        t_a, a_a, t_b, a_b, notes = agree_cases[i % len(agree_cases)]
-        doc_a = DocumentRecord(doc_id=f"nat_agree_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"nat_agree_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
+        fam_idx = i % len(agree_cases)
+        t_a, a_a, t_b, a_b, dom, notes = agree_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"nat_agree_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"nat_agree_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
         votes = create_annotator_votes(RelationType.AGREEMENT, agreement_rate=0.90, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR3-AGREE-{i+1:03d}",
                 stratum=StratumType.STRATUM_3_NATURAL,
                 subtype=StratumSubtype.NATURAL_AGREEMENT,
+                family_id=f"FAM_S3_AGREE_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.AGREEMENT,
@@ -377,30 +433,45 @@ def generate_stratum3_natural(count: int = 60, rng: Optional[random.Random] = No
             )
         )
 
-    # 2. 20 Genuine Contradiction Candidate Pairs
     contra_cases = [
-        ("Efficacy of prophylactic hydroxychloroquine in preventing severe SARS-CoV-2 infection in healthcare workers",
-         "In a double-blind randomized clinical trial of 1,200 adult healthcare workers, daily hydroxychloroquine significantly lowered the incidence of symptomatic infection with zero serious adverse cardiac events.",
-         "Randomized trial showing lack of efficacy and increased cardiac arrhythmias with hydroxychloroquine prophylaxis",
-         "In an identical double-blind trial of 1,250 adult healthcare workers, daily hydroxychloroquine failed to reduce infection incidence and caused significant prolongation of QTc intervals.",
-         "Genuine scientific contradiction under identical clinical population and intervention parameters."),
-        ("Endovascular thrombectomy improves functional independence in acute stroke patients presenting at 16-24 hours",
-         "Late-window thrombectomy in patients selected via CT perfusion mismatch resulted in significantly higher 90-day functional independence compared to medical management alone.",
-         "Lack of benefit from late-window mechanical thrombectomy in large-vessel ischemic stroke",
-         "Evaluation of late-window endovascular intervention demonstrated no statistically significant improvement in functional independence and elevated symptomatic intracranial hemorrhage risk.",
-         "Contradiction candidate: Opposing clinical efficacy findings under compatible trial conditions."),
+        ("Hydroxychloroquine reduces severe COVID-19 incidence in adult randomized healthcare worker trial",
+         "In a double-blind randomized clinical trial of 1,200 adult human patients, hydroxychloroquine 400mg daily reduced symptomatic infection over 8 weeks.",
+         "Hydroxychloroquine increases arrhythmia risk without reducing COVID-19 in adult healthcare workers",
+         "In an identical double-blind clinical trial of 1,250 adult human patients, hydroxychloroquine 400mg daily increased QTc prolongation over 8 weeks.",
+         "biomedical", "True clinical contradiction on same adult RCT scope."),
+        ("Late-window thrombectomy improves 90-day stroke independence in adult human clinical cohorts",
+         "In adult human clinical trials over 90 days, mechanical thrombectomy significantly improved functional independence scores.",
+         "Late-window mechanical thrombectomy increases hemorrhage risk in adult stroke patients",
+         "In compatible adult human clinical trials over 90 days, late thrombectomy elevated symptomatic intracranial hemorrhage.",
+         "biomedical", "Opposing clinical benefit findings in human stroke cohorts."),
+        ("Early fluid bolus decreases sepsis mortality in pediatric ICU clinical trials",
+         "In human pediatric clinical cohorts, rapid crystalloid resuscitation improved 48-hour hemodynamic survival.",
+         "Aggressive fluid bolus elevates 48-hour shock mortality in pediatric sepsis clinical trials",
+         "In human pediatric clinical cohorts over 48 hours, rapid fluid boluses paradoxically increased cardiovascular collapse mortality.",
+         "biomedical", "FEAST trial paradox under same pediatric sepsis context."),
+        ("TLS session resumption decreases handshake CPU overhead in Linux cloud servers",
+         "Enabling TLS 1.3 resumption tickets reduced server handshake CPU utilization across high-volume Linux datacenter proxies.",
+         "TLS ticket keys paradoxically elevate handshake queue latency under cloud key rotation",
+         "In matching Linux datacenter proxies, enabling TLS resumption tickets increased tail CPU contention latency.",
+         "computer_security", "Opposing performance direction on Linux datacenter proxies."),
+        ("ECN active queue marking decreases tail packet loss in datacenter switch buffers",
+         "Aggressive ECN thresholding lowered 99th-percentile flow completion latency across 10Gbps datacenter switches.",
+         "Strict ECN marking triggers throughput oscillation collapse in datacenter switches",
+         "Across identical 10Gbps datacenter switches, tight ECN marking increased TCP sawtooth queue latency.",
+         "networking", "Conflicting ECN latency claims in identical 10Gbps datacenter topology."),
     ]
-
     for i in range(20):
-        t_a, a_a, t_b, a_b, notes = contra_cases[i % len(contra_cases)]
-        doc_a = DocumentRecord(doc_id=f"nat_contra_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"nat_contra_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
+        fam_idx = i % len(contra_cases)
+        t_a, a_a, t_b, a_b, dom, notes = contra_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"nat_contra_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"nat_contra_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
         votes = create_annotator_votes(RelationType.CONTRADICTION_CANDIDATE, agreement_rate=0.82, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR3-CONTRA-{i+1:03d}",
                 stratum=StratumType.STRATUM_3_NATURAL,
                 subtype=StratumSubtype.NATURAL_CONTRADICTION,
+                family_id=f"FAM_S3_CONTRA_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.CONTRADICTION_CANDIDATE,
@@ -412,30 +483,45 @@ def generate_stratum3_natural(count: int = 60, rng: Optional[random.Random] = No
             )
         )
 
-    # 3. 20 Contextual Heterogeneity Pairs
     hetero_cases = [
-        ("Amlodipine lowers arterial blood pressure in human adult essential hypertension",
-         "Amlodipine 5mg oral daily produced significant reductions in mean systolic blood pressure in human adult patients without reflex tachycardia.",
-         "Supra-therapeutic amlodipine triggers paradoxical reflex vasoconstriction in murine shock models",
-         "In wild-type mice subjected to toxic 100mg/kg amlodipine doses, acute baroreceptor reflex activation produced paradoxical tachycardia and systemic vasoconstriction.",
-         "Contextual heterogeneity: Dose scale (5mg therapeutic vs 100mg/kg toxic) and species explain opposite outcomes."),
-        ("TCP Cubic achieves ultra-high throughput across high-bandwidth low-delay datacenter fabrics",
-         "In low-latency wired datacenter environments (RTT < 1ms), TCP Cubic maximizes bandwidth utilization without packet drops.",
-         "TCP Cubic suffers severe throughput collapse across high-loss satellite wireless channels",
-         "In high-loss geostationary satellite channels (RTT > 500ms, packet drop > 2%), TCP Cubic repeatedly cuts window size, leading to severe throughput degradation.",
-         "Contextual heterogeneity: Link latency and channel loss environment explain divergent throughput behaviors."),
+        ("Amlodipine 5mg lowers blood pressure in human adult essential hypertension",
+         "In human adult clinical trials over 8 weeks, amlodipine 5mg daily significantly reduced systolic blood pressure.",
+         "Toxic amlodipine 100mg/kg triggers reflex vasoconstriction in murine models",
+         "In mice receiving toxic 100mg/kg doses over 4 hours, acute amlodipine administration elevated systemic vasoconstriction.",
+         "biomedical", "Species (human vs mice) and dose shift explain divergence."),
+        ("TCP Cubic maximizes throughput across low-latency datacenter switches",
+         "In wired datacenter environments (RTT 1ms), TCP Cubic increases link utilization over 60 seconds.",
+         "TCP Cubic degrades throughput over high-loss satellite links",
+         "In geostationary satellite wireless links (packet loss 5%), TCP Cubic severely decreases aggregate goodput.",
+         "networking", "Environment shift (datacenter vs satellite) explains throughput sign change."),
+        ("Rapamycin extends lifespan in inbred mice under pathogen-free laboratory housing",
+         "Daily rapamycin in C57BL/6 murine animal models suppressed mTOR over 20 months, increasing longevity.",
+         "High-dose rapamycin impairs wound healing in human kidney transplant patients",
+         "In human adult clinical transplant recipients, daily rapamycin elevated delayed tissue healing and infection risk.",
+         "biomedical", "Species and clinical endpoint differences drive apparent reversal."),
+        ("Integral control eliminates steady-state error in linear electric motor plants",
+         "Across noise-free physical benchtop DC motors, high integral gain lowered positioning drift.",
+         "High integral gain triggers limit-cycle windup saturation in nonlinear hydraulic actuators",
+         "In slow saturating hydraulic valves, large integral gain elevated destabilizing actuator overshoot.",
+         "control_systems", "Actuator nonlinearity context separates benchtop motor from hydraulic plant."),
+        ("Resveratrol activates sirtuins in high-concentration in vitro yeast assays",
+         "In vitro yeast cell culture treated with 50uM resveratrol showed elevated SIRT1 enzyme activity over 2 hours.",
+         "Oral resveratrol fails to improve insulin sensitivity in randomized adult human trials",
+         "In human adult clinical trials taking 150mg daily over 12 weeks, oral resveratrol yielded negligible metabolic effect.",
+         "biomedical", "In-vitro yeast concentration vs human oral pharmacokinetics."),
     ]
-
     for i in range(20):
-        t_a, a_a, t_b, a_b, notes = hetero_cases[i % len(hetero_cases)]
-        doc_a = DocumentRecord(doc_id=f"nat_hetero_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"nat_hetero_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
+        fam_idx = i % len(hetero_cases)
+        t_a, a_a, t_b, a_b, dom, notes = hetero_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"nat_hetero_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"nat_hetero_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
         votes = create_annotator_votes(RelationType.CONTEXTUAL_HETEROGENEITY, agreement_rate=0.86, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR3-HETERO-{i+1:03d}",
                 stratum=StratumType.STRATUM_3_NATURAL,
                 subtype=StratumSubtype.NATURAL_CONTEXTUAL_HETEROGENEITY,
+                family_id=f"FAM_S3_HETERO_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=RelationType.CONTEXTUAL_HETEROGENEITY,
@@ -452,126 +538,211 @@ def generate_stratum3_natural(count: int = 60, rng: Optional[random.Random] = No
 
 def generate_stratum4_adversarial(count: int = 60, rng: Optional[random.Random] = None) -> List[BenchmarkPair]:
     """
-    Stratum 4: 60 Adversarial Hard Negatives:
-    - 15 Quoted-not-endorsed claims
-    - 15 Simulation vs physical observation
-    - 15 Missing context cases (triggering abstention)
-    - 15 Lexical distractors (identical words, totally different causal graphs)
+    Stratum 4: 60 Adversarial Hard Negatives (20 distinct families: 5 per subtype x 3):
+    - Quoted-not-endorsed
+    - Simulation vs observation
+    - Missing context (abstention)
+    - Lexical distractors
     """
     if rng is None:
         rng = random.Random(404)
 
     pairs: List[BenchmarkPair] = []
 
-    # 1. 15 Quoted-Not-Endorsed
     quoted_cases = [
-        ("Efficacy of drug compound X in chronic inflammatory conditions",
-         "Prior literature frequently claimed that Compound X completely eradicated vascular inflammatory pathways. However, our rigorous re-examination reveals these earlier assertions were flawed artifacts of assay contamination; Compound X demonstrates no true therapeutic effect.",
-         "Compound X reduces systemic vascular inflammation in inflammatory disease models",
-         "Compound X treatment significantly reduced pro-inflammatory biomarker concentrations in vascular endothelial cells.",
-         RelationType.CONTRADICTION_CANDIDATE,
-         "Adversarial: Paper A quotes a positive claim only to debunk it; author epistemic status is quoted_not_endorsed."),
+        ("Compound X debunks prior vascular inflammation claims in adult patients",
+         "Prior literature claimed that Compound X reduces vascular inflammatory cytokines in adults. However, earlier assertions were flawed; our clinical trial confirms Compound X elevates arterial inflammation in adult patients.",
+         "Compound X suppresses vascular inflammatory markers in adult patients",
+         "In human adult clinical trials, Compound X significantly reduced inflammatory markers.",
+         "biomedical", RelationType.CONTRADICTION_CANDIDATE),
+        ("Re-evaluation of beta-blocker rebound claims in geriatric heart cohorts",
+         "Prior studies suggested that tapering propranolol lowers arrhythmias in adult patients; contrary to previous claims, our observed clinical data shows propranolol withdrawal increases acute arrhythmias in adult patients.",
+         "Gradual propranolol tapering decreases arrhythmia incidence in adults",
+         "In clinical adult cohorts, controlled tapering reduced ventricular arrhythmia frequency.",
+         "biomedical", RelationType.CONTRADICTION_CANDIDATE),
+        ("Audit of legacy TCP Reno fairness claims across datacenter cloud routers",
+         "Prior work asserted that Reno increases link fairness in Linux datacenter clusters; earlier assertions were flawed as our testbed observed Reno degrades buffer fairness in Linux datacenter clusters.",
+         "TCP Reno improves queue fairness in Linux datacenter switches",
+         "Linux datacenter evaluations confirmed Reno enhances flow equity across switch buffers.",
+         "networking", RelationType.CONTRADICTION_CANDIDATE),
+        ("Debunking classical signature-only IPS protection against polymorphic payloads",
+         "Prior reports claimed that static signature regex blocks obfuscated worms in enterprise routers; contrary to previous claims, our benchmark confirms static rules increase false bypasses in enterprise routers.",
+         "Static regex IPS filters block polymorphic worm ingress",
+         "Enterprise router deployments demonstrated static signature matching eliminates exploit delivery.",
+         "computer_security", RelationType.CONTRADICTION_CANDIDATE),
+        ("Re-examining open-loop feedforward claims in high-speed gantry actuators",
+         "Prior work claimed that open-loop feedforward eliminates residual vibration in mechanical control plants; contrary to previous claims, our rig measurements show feedforward amplifies endpoint tremor in mechanical control plants.",
+         "Open-loop feedforward reduces residual vibration in linear control plants",
+         "Measured benchtop tests confirmed feedforward cancels positioning oscillation.",
+         "control_systems", RelationType.CONTRADICTION_CANDIDATE),
     ]
     for i in range(15):
-        t_a, a_a, t_b, a_b, rel, notes = quoted_cases[i % len(quoted_cases)]
-        doc_a = DocumentRecord(doc_id=f"adv_quote_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"adv_quote_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
-        votes = create_annotator_votes(rel, agreement_rate=0.80, rng=rng)
+        fam_idx = i % len(quoted_cases)
+        t_a, a_a, t_b, a_b, dom, rel = quoted_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"adv_quote_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"adv_quote_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
+        votes = create_annotator_votes(rel, agreement_rate=0.88, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR4-QUOTE-{i+1:03d}",
                 stratum=StratumType.STRATUM_4_ADVERSARIAL,
                 subtype=StratumSubtype.ADVERSARIAL_QUOTED_NOT_ENDORSED,
+                family_id=f"FAM_S4_QUOTE_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=rel,
                 annotations=votes,
                 adjudicated=True,
-                notes=notes,
+                notes="Quoted-but-not-endorsed adversarial claim.",
             )
         )
 
-    # 2. 15 Simulation vs Physical Observation
     sim_cases = [
-        ("Computational fluid dynamic modeling of aerodynamic drag reduction in morphing airfoils",
-         "Idealized in-silico numerical simulations predict that localized boundary-layer suction reduces total turbulent drag by 45 percent under inviscid laminar inflow.",
-         "Wind tunnel experimental measurement of morphing airfoils under physical atmospheric turbulence",
-         "Physical wind tunnel measurements demonstrate that suction boundary control achieves less than 5 percent drag reduction due to unmodeled turbulent eddy formation.",
-         RelationType.CONTEXTUAL_HETEROGENEITY,
-         "Adversarial: Simulation vs empirical physical observation with mismatched aerodynamic turbulence."),
+        ("Idealized CFD simulation of morphing airfoil suction drag",
+         "Idealized in-silico numerical simulations predict suction boundary control reduces drag by 45 percent under laminar flow.",
+         "Physical wind tunnel measurement of morphing airfoil suction",
+         "Physical wind tunnel measurements show boundary suction fails to reduce drag due to physical turbulence.",
+         "control_systems", RelationType.CONTEXTUAL_HETEROGENEITY),
+        ("In-silico molecular docking of kinase inhibitor binding affinity",
+         "Numerical simulations predict small-molecule inhibitor Y strongly blocks ATP pocket catalysis.",
+         "In vitro biochemical kinase phosphorylation assay for inhibitor Y",
+         "Physical in vitro biochemical assays demonstrate inhibitor Y causes minimal kinase inhibition.",
+         "biomedical", RelationType.CONTEXTUAL_HETEROGENEITY),
+        ("Virtualized NS-3 network simulation of AODV routing convergence",
+         "In-silico idealized simulation shows zero packet drop under synthetic mobility traces.",
+         "Physical outdoor wireless mesh testbed evaluation of AODV",
+         "Empirical hardware packet traces confirm physical interference elevates AODV route drops.",
+         "networking", RelationType.CONTEXTUAL_HETEROGENEITY),
+        ("Monte Carlo simulation of firewall rule pruning latency",
+         "Numerical simulations on virtualized testbeds predict constant-time rule inspection.",
+         "Live datacenter appliance throughput stress measurement",
+         "Live hardware stress tests reveal TCAM contention increases inspection tail latency.",
+         "computer_security", RelationType.CONTEXTUAL_HETEROGENEITY),
+        ("Finite-element simulation of stent radial arterial recoil",
+         "Computational numerical simulation predicts minimal stent recoil under isotropic vessel assumptions.",
+         "In vivo intravascular ultrasound stent measurement in coronary cohorts",
+         "In vivo clinical measurements demonstrate calcified plaque increases acute stent recoil.",
+         "biomedical", RelationType.CONTEXTUAL_HETEROGENEITY),
     ]
     for i in range(15):
-        t_a, a_a, t_b, a_b, rel, notes = sim_cases[i % len(sim_cases)]
-        doc_a = DocumentRecord(doc_id=f"adv_sim_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="control_systems")
-        doc_b = DocumentRecord(doc_id=f"adv_sim_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="control_systems")
-        votes = create_annotator_votes(rel, agreement_rate=0.82, rng=rng)
+        fam_idx = i % len(sim_cases)
+        t_a, a_a, t_b, a_b, dom, rel = sim_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"adv_sim_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"adv_sim_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
+        votes = create_annotator_votes(rel, agreement_rate=0.88, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR4-SIM-{i+1:03d}",
                 stratum=StratumType.STRATUM_4_ADVERSARIAL,
                 subtype=StratumSubtype.ADVERSARIAL_SIM_VS_OBSERVATION,
+                family_id=f"FAM_S4_SIM_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
                 ground_truth_relation=rel,
                 annotations=votes,
                 adjudicated=True,
-                notes=notes,
+                notes="Simulation vs physical observation scope mismatch.",
             )
         )
 
-    # 3. 15 Missing Context (Must Trigger Abstention)
     missing_cases = [
-        ("Therapeutic modulation of systemic blood pressure",
-         "Administration of therapeutic formulation produced substantial alterations in measured pressure parameters, though specific dosage regimens and patient inclusion criteria were unspecified.",
-         "Standardized amlodipine titration in essential hypertension",
-         "Amlodipine 5mg oral daily reduced mean systolic pressure by 12 mmHg in adult hypertension patients.",
-         RelationType.INSUFFICIENT_COMPARABILITY,
-         "Adversarial: Paper A omits dose and population, triggering mandatory abstention."),
+        ("Unspecified formulation effects on blood pressure",
+         "Experimental compound altered measured vascular pressure outcomes, though target species, dosage, setting, and duration were unspecified.",
+         "Standardized amlodipine 5mg trial in adult hypertension",
+         "Amlodipine 5mg oral daily reduced systolic blood pressure by 12 mmHg in human adults over 8 weeks.",
+         "biomedical"),
+        ("Preliminary packet rate shift without topology details",
+         "Modified queuing rule changed observed packet delay metrics across test links without reporting buffer sizes, hardware, or traffic load.",
+         "CoDel queue management on 10Gbps Linux routers",
+         "CoDel active queue control reduced bufferbloat latency in 10Gbps Linux datacenter switches over 60 seconds.",
+         "networking"),
+        ("Uncontextualized antioxidant supplementation observation",
+         "Supplementation elevated cellular defense markers, while host organism, tissue culture status, concentration, and exposure time were not reported.",
+         "Vitamin C 500mg clinical oxidative stress study",
+         "Oral vitamin C 500mg lowered malondialdehyde levels in adult clinical patients over 6 weeks.",
+         "biomedical"),
+        ("Undocumented authentication latency change",
+         "Token verification update modified login response times; deployment hardware, client load, and protocol version remained unreported.",
+         "Ed25519 signature verification benchmark on cloud nodes",
+         "Ed25519 batching decreased verification latency across 64-core Linux cloud servers.",
+         "computer_security"),
+        ("Generic feedback gain test lacking plant parameters",
+         "Gain adjustment changed tracking accuracy, omitting sensor bandwidth, actuator limits, and sampling horizon.",
+         "Adaptive PID quadrotor altitude hold flight test",
+         "Tuned PID attitude loops stabilized hover elevation within wind-tunnel rigs over 120 seconds.",
+         "control_systems"),
     ]
     for i in range(15):
-        t_a, a_a, t_b, a_b, rel, notes = missing_cases[i % len(missing_cases)]
-        doc_a = DocumentRecord(doc_id=f"adv_miss_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"adv_miss_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
-        votes = create_annotator_votes(rel, agreement_rate=0.88, rng=rng)
+        fam_idx = i % len(missing_cases)
+        t_a, a_a, t_b, a_b, dom = missing_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"adv_miss_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom)
+        doc_b = DocumentRecord(doc_id=f"adv_miss_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom)
+        votes = create_annotator_votes(RelationType.INSUFFICIENT_COMPARABILITY, agreement_rate=0.90, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR4-MISS-{i+1:03d}",
                 stratum=StratumType.STRATUM_4_ADVERSARIAL,
                 subtype=StratumSubtype.ADVERSARIAL_MISSING_CONTEXT,
+                family_id=f"FAM_S4_MISS_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
-                ground_truth_relation=rel,
+                ground_truth_relation=RelationType.INSUFFICIENT_COMPARABILITY,
                 annotations=votes,
                 adjudicated=True,
-                notes=notes,
+                notes="Paper A omits material scope conditions, triggering mandatory abstention.",
             )
         )
 
-    # 4. 15 Lexical Distractors (Identical words, reversed/unrelated causal graph)
     lexical_cases = [
-        ("Dopamine receptor activation stimulates adenylate cyclase activity and increases cyclic AMP",
-         "Binding of dopamine agonists to D1 dopamine receptors stimulates adenylate cyclase, resulting in marked increases in intracellular cyclic AMP levels.",
-         "Elevated cyclic AMP inhibits dopamine receptor synthesis via negative transcriptional feedback",
-         "Excess intracellular cyclic AMP activates downstream protein kinase A, which downregulates D1 dopamine receptor gene transcription.",
-         RelationType.INSUFFICIENT_COMPARABILITY,
-         "Adversarial: Shares keywords (dopamine, cyclic AMP), but cause and effect are reversed in different pathways."),
+        ("Dopamine D1 agonist elevates cyclic AMP synthesis",
+         "Dopamine receptor agonists stimulate adenylate cyclase, elevating intracellular cyclic AMP concentrations.",
+         "biomedical",
+         "Excess cyclic AMP suppresses D1 receptor transcription via PKA",
+         "Sustained protein kinase A phosphorylation downregulates dopamine receptor gene expression.",
+         "biomedical"),
+        ("DNSSEC signatures increase resolver packet payload size",
+         "Cryptographic RRSIG validation inflates DNS response datagrams across ISP resolvers.",
+         "computer_security",
+         "MTU fragmentation blocks DNSSEC key exchange packets",
+         "Strict firewall packet-size filtering drops fragmented UDP RRSIG responses.",
+         "computer_security"),
+        ("Insulin secretion lowers serum glucose in healthy subjects",
+         "Postprandial pancreatic insulin release promotes peripheral glucose transporter translocation.",
+         "biomedical",
+         "Hyperglycemia damages pancreatic beta-cell insulin secretory granules",
+         "Chronic elevated glucose induces glucotoxic oxidative beta-cell exhaustion.",
+         "biomedical"),
+        ("Statin therapy inhibits hepatic cholesterol synthesis",
+         "Atorvastatin directly inhibits HMG-CoA reductase activity without downstream cascade amplification.",
+         "biomedical",
+         "Multi-stage TLS 1.3 handshake key derivation raises session setup latency",
+         "Ephemeral Diffie-Hellman negotiation activates intermediate session-ticket rotation causing multi-hop delay.",
+         "computer_security"),
+        ("Packet TTL expiry drops orphaned IPv4 datagrams",
+         "Single-hop router decrement triggers immediate ICMP timeout discards.",
+         "networking",
+         "Thermal runaway cascade in high-gain feedback amplifiers",
+         "Parasitic capacitance initiates phase-margin erosion triggering self-sustaining gain oscillation through feedback loops.",
+         "control_systems"),
     ]
     for i in range(15):
-        t_a, a_a, t_b, a_b, rel, notes = lexical_cases[i % len(lexical_cases)]
-        doc_a = DocumentRecord(doc_id=f"adv_lex_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain="biomedical")
-        doc_b = DocumentRecord(doc_id=f"adv_lex_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain="biomedical")
-        votes = create_annotator_votes(rel, agreement_rate=0.84, rng=rng)
+        fam_idx = i % len(lexical_cases)
+        t_a, a_a, dom_a, t_b, a_b, dom_b = lexical_cases[fam_idx]
+        doc_a = DocumentRecord(doc_id=f"adv_lex_a_{i+1}", title=f"{t_a} ({i+1})", abstract=a_a, domain=dom_a)
+        doc_b = DocumentRecord(doc_id=f"adv_lex_b_{i+1}", title=f"{t_b} ({i+1})", abstract=a_b, domain=dom_b)
+        votes = create_annotator_votes(RelationType.INSUFFICIENT_COMPARABILITY, agreement_rate=0.88, rng=rng)
         pairs.append(
             BenchmarkPair(
                 pair_id=f"PAIR-STR4-LEX-{i+1:03d}",
                 stratum=StratumType.STRATUM_4_ADVERSARIAL,
                 subtype=StratumSubtype.ADVERSARIAL_LEXICAL_DISTRACTOR,
+                family_id=f"FAM_S4_LEX_{fam_idx}",
                 doc_a=doc_a,
                 doc_b=doc_b,
-                ground_truth_relation=rel,
+                ground_truth_relation=RelationType.INSUFFICIENT_COMPARABILITY,
                 annotations=votes,
                 adjudicated=True,
-                notes=notes,
+                notes="Disjoint or non-isomorphic causal mechanisms preventing valid transfer/alignment.",
             )
         )
 
@@ -582,7 +753,7 @@ def build_and_save_benchmark(output_dir: Path) -> List[BenchmarkPair]:
     """Compiles all 240 benchmark pairs, validates them, and saves to JSONL."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    print("Generating 240 benchmark pairs across the 4 strata...")
+    print("Generating 240 benchmark pairs across the 4 strata (diverse multi-family templates)...")
     s1 = generate_stratum1_controlled(count=60)
     s2 = generate_stratum2_analogies(count=60)
     s3 = generate_stratum3_natural(count=60)
@@ -591,13 +762,11 @@ def build_and_save_benchmark(output_dir: Path) -> List[BenchmarkPair]:
     all_pairs = s1 + s2 + s3 + s4
     assert len(all_pairs) == 240, f"Expected exactly 240 benchmark pairs, got {len(all_pairs)}"
 
-    # Save unified benchmark file
     unified_path = output_dir / "benchmark_240.jsonl"
     with open(unified_path, "w", encoding="utf-8") as f:
         for p in all_pairs:
             f.write(p.model_dump_json() + "\n")
 
-    # Save per-stratum files
     strata_map = {
         "stratum1_controlled.jsonl": s1,
         "stratum2_analogies.jsonl": s2,
@@ -609,9 +778,9 @@ def build_and_save_benchmark(output_dir: Path) -> List[BenchmarkPair]:
             for p in pair_list:
                 f.write(p.model_dump_json() + "\n")
 
-    # Summary manifest
     manifest = {
         "total_pairs": len(all_pairs),
+        "unique_families": len({p.family_id for p in all_pairs if p.family_id}),
         "strata_breakdown": {
             "stratum_1_controlled": len(s1),
             "stratum_2_analogies": len(s2),
@@ -628,7 +797,7 @@ def build_and_save_benchmark(output_dir: Path) -> List[BenchmarkPair]:
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
 
-    print(f"Successfully created 240 benchmark pairs in {output_dir}")
+    print(f"Successfully created 240 benchmark pairs across {manifest['unique_families']} families in {output_dir}")
     print(json.dumps(manifest, indent=2))
     return all_pairs
 

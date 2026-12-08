@@ -68,8 +68,16 @@ class DirectLLMJudge:
             return RelationType.INSUFFICIENT_COMPARABILITY
 
         # Check sign opposition
-        neg_words = {"reduced", "decreased", "lowered", "inhibits", "suppressed", "blocks"}
-        pos_words = {"increased", "elevated", "spikes", "promotes", "stimulates", "triggers"}
+        neg_words = {
+            "reduced", "reduces", "decreased", "decreases", "lowered", "lowers",
+            "inhibited", "inhibits", "suppressed", "suppresses", "blocked", "blocks",
+            "degrades", "degraded", "impairs", "impaired",
+        }
+        pos_words = {
+            "increased", "increases", "elevated", "elevates", "spikes", "spiked",
+            "promotes", "promoted", "stimulates", "stimulated", "triggers", "triggered",
+            "amplifies", "amplified", "improves", "improved",
+        }
 
         has_neg_a = any(w in lower_a for w in neg_words)
         has_pos_a = any(w in lower_a for w in pos_words)
@@ -203,11 +211,6 @@ class TransformerNLIJudge(DirectLLMJudge):
             # Common label keys: ENTAILMENT, CONTRADICTION, NEUTRAL (or LABEL_0, LABEL_1, etc.)
             entail_score = scores.get("ENTAILMENT", scores.get("LABEL_0", 0.0))
             contra_score = scores.get("CONTRADICTION", scores.get("LABEL_2", 0.0))
-            neutral_score = scores.get("NEUTRAL", scores.get("LABEL_1", 0.0))
-
-            if pair.doc_a.domain != pair.doc_b.domain:
-                # Cross-domain vocabulary mismatch causes standard NLI to predict neutral
-                return RelationType.INSUFFICIENT_COMPARABILITY
 
             if contra_score > 0.5:
                 # Real NLI vulnerability: falsely classifies context shifts as contradictions
@@ -215,7 +218,7 @@ class TransformerNLIJudge(DirectLLMJudge):
             elif entail_score > 0.5:
                 return RelationType.AGREEMENT
             else:
-                return RelationType.CONTEXTUAL_HETEROGENEITY if "dose" in (text_a + text_b).lower() else RelationType.INSUFFICIENT_COMPARABILITY
+                return RelationType.INSUFFICIENT_COMPARABILITY
         except Exception:
             return super().predict_pair(pair)
 

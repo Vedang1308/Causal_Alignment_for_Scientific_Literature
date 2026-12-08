@@ -70,12 +70,24 @@ def _solve_linear_partial_ot_sinkhorn(
     q: np.ndarray,
     reg: float = 0.05,
     max_iter: int = 60,
+    force_full_transport: bool = False,
 ) -> np.ndarray:
     """
     Solves linear partial optimal transport subproblem via augmented Sinkhorn.
-    Augments cost with a dummy row and column to absorb mass where cost >= 0.
+    When force_full_transport=True (for ablation/FGW comparison), solves balanced full OT
+    enforcing T1 = p and T^T 1 = q without unmatched mass slack.
     """
     n1, n2 = cost_matrix.shape
+    if force_full_transport:
+        C_clip = np.clip(cost_matrix, -20.0, 20.0)
+        K = np.exp(-C_clip / max(1e-4, reg))
+        u = np.ones_like(p)
+        v = np.ones_like(q)
+        for _ in range(max_iter):
+            u = p / (np.dot(K, v) + 1e-12)
+            v = q / (np.dot(K.T, u) + 1e-12)
+        return np.outer(u, v) * K
+
     # Augmented matrix: (n1 + 1) x (n2 + 1)
     C_aug = np.zeros((n1 + 1, n2 + 1), dtype=np.float32)
     C_aug[:n1, :n2] = cost_matrix
@@ -119,6 +131,10 @@ class CCSTOptimalTransportSolver:
         alpha: float = 0.4,          # Tradeoff between semantic (1-alpha) and structural (alpha)
         lambda_u: float = 0.35,      # Penalty for unaligned mass U(T)
         lambda_g: float = 0.5,       # Multiplier for context gating penalty Phi_gate
+        beta_role: float = 0.5,      # Node role discrepancy penalty beta_role
+        force_full_transport: bool = False,
+        disable_unsigned_view: bool = False,
+        disable_context_gate: bool = False,
         max_iter: int = 35,          # Frank-Wolfe iterations
         tol: float = 1e-4,           # Convergence tolerance
         reg_sinkhorn: float = 0.04,  # Entropic regularization for subproblem
@@ -126,6 +142,10 @@ class CCSTOptimalTransportSolver:
         self.alpha = alpha
         self.lambda_u = lambda_u
         self.lambda_g = lambda_g
+        self.beta_role = beta_role
+        self.force_full_transport = force_full_transport
+        self.disable_unsigned_view = disable_unsigned_view
+        self.disable_context_gate = disable_context_gate
         self.max_iter = max_iter
         self.tol = tol
         self.reg_sinkhorn = reg_sinkhorn
@@ -176,8 +196,8 @@ class CCSTOptimalTransportSolver:
         """
         n1, n2 = M.shape
 
-        # Initial coupling: uniform partial product
-        init_scale = 0.5
+        # Initial coupling: full product (mass 1.0) for balanced OT, partial (mass 0.5) otherwise
+        init_scale = 1.0 if self.force_full_transport else 0.5
         T = init_scale * np.outer(p1, p2)
 
         prev_obj = float("inf")
@@ -210,9 +230,9 @@ class CCSTOptimalTransportSolver:
             # 3. Total gradient wrt T
             grad = M_eff + self.alpha * gw_grad
 
-            # 4. Solve linear partial transport subproblem
+            # 4. Solve linear partial (or full) transport subproblem
             S = _solve_linear_partial_ot_sinkhorn(
-                grad, p1, p2, reg=self.reg_sinkhorn
+                grad, p1, p2, reg=self.reg_sinkhorn, force_full_transport=self.force_full_transport
             )
 
             # 5. Exact quadratic line search for step size gamma in [0, 1]
@@ -257,6 +277,19 @@ class CCSTOptimalTransportSolver:
             converged=converged,
         )
 
+    def _evaluate_gate(self, g1: DocumentGraph, g2: DocumentGraph) -> ContextGateEvaluation:
+        if self.disable_context_gate:
+            return ContextGateEvaluation(
+                mean_known_compatibility=1.0,
+                num_compatible=4,
+                is_context_incompatible=False,
+                is_context_unknown=False,
+                gate_penalty=0.0,
+                allows_contradiction=True,
+                invalidation_reason=None,
+            )
+        return self.context_gate.evaluate(g1, g2)
+
     def align(
         self,
         g1: DocumentGraph,
@@ -266,16 +299,17 @@ class CCSTOptimalTransportSolver:
         """
         Solves CCST partial alignment under either signed or unsigned view.
         """
-        matrices = compute_all_cost_matrices(g1, g2)
+        matrices = compute_all_cost_matrices(g1, g2, beta_role=self.beta_role)
         M = matrices["M"]
         p1 = matrices["p1"]
         p2 = matrices["p2"]
-        C1 = matrices["C1_signed"] if signed else matrices["C1_unsigned"]
-        C2 = matrices["C2_signed"] if signed else matrices["C2_unsigned"]
+        use_signed = signed or self.disable_unsigned_view
+        C1 = matrices["C1_signed"] if use_signed else matrices["C1_unsigned"]
+        C2 = matrices["C2_signed"] if use_signed else matrices["C2_unsigned"]
 
-        gate_eval = self.context_gate.evaluate(g1, g2)
+        gate_eval = self._evaluate_gate(g1, g2)
         # In unsigned mode (detecting topological analogies), context gate is neutralized
-        gate_penalty = gate_eval.gate_penalty if signed else 0.0
+        gate_penalty = gate_eval.gate_penalty if use_signed else 0.0
 
         return self._solve_pfgw(M, C1, C2, p1, p2, gate_penalty)
 
@@ -293,7 +327,7 @@ class CCSTOptimalTransportSolver:
         4. Extracts aligned node pairs and conflicting signed edges
         """
         # Context compatibility evaluation
-        gate_eval = self.context_gate.evaluate(g1, g2)
+        gate_eval = self._evaluate_gate(g1, g2)
 
         # 1. Signed solve
         res_signed = self.align(g1, g2, signed=True)
@@ -305,7 +339,11 @@ class CCSTOptimalTransportSolver:
         gap = max(0.0, res_signed.transport_cost - res_unsigned.transport_cost)
 
         # 4. Extract aligned node pairs from coupling matrix
+        # Prefer signed coupling if substantial mass aligns; fallback to unsigned view when
+        # context incompatibility dampens signed coupling (cross-domain analogy alignment)
         T = res_signed.coupling_matrix
+        if float(np.sum(T)) < 0.20 and float(np.sum(res_unsigned.coupling_matrix)) > float(np.sum(T)):
+            T = res_unsigned.coupling_matrix
         aligned_nodes: List[AlignedNodePair] = []
         node_a_aligned = set()
         node_b_aligned = set()
@@ -333,11 +371,20 @@ class CCSTOptimalTransportSolver:
         unaligned_b = [n.id for n in g2.nodes if n.id not in node_b_aligned]
 
         # 5. Extract aligned edge pairs and detect sign flips
+        # Use unsigned coupling for node correspondence when signed mass rejected conflicting nodes
         aligned_edges: List[AlignedEdgePair] = []
         sign_flip_edges: List[AlignedEdgePair] = []
 
-        # Map node pairings
-        node_map = {p.node_a_id: p.node_b_id for p in aligned_nodes}
+        T_topo = (
+            res_unsigned.coupling_matrix
+            if (not self.disable_unsigned_view and float(np.sum(res_unsigned.coupling_matrix)) > float(np.sum(T)) + 0.03)
+            else T
+        )
+        node_map: Dict[str, str] = {}
+        for i, node_a in enumerate(g1.nodes):
+            best_j = int(np.argmax(T_topo[i])) if len(g2.nodes) > 0 else -1
+            if best_j >= 0 and float(T_topo[i, best_j]) >= coupling_threshold:
+                node_map[node_a.id] = g2.nodes[best_j].id
 
         for edge_a in g1.edges:
             target_b_src = node_map.get(edge_a.source)

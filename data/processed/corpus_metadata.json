@@ -1,15 +1,15 @@
 {
-  "total_documents": 2000,
+  "total_documents": 2054,
   "domain_breakdown": {
-    "biomedical": 524,
-    "computer_security": 486,
-    "control_systems": 484,
-    "networking": 506
+    "computer_security": 496,
+    "networking": 480,
+    "control_systems": 477,
+    "biomedical": 601
   },
   "abstract_word_count": {
-    "min": 53,
-    "max": 88,
-    "mean": 66.5
+    "min": 50,
+    "max": 560,
+    "mean": 192.4
   },
   "target_frozen_file": "corpus.jsonl"
 }

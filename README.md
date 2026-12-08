@@ -35,8 +35,8 @@ Per the submission guidelines, our project software is organized into three prim
 │   └── README.md               # Code architecture and phase index
 │
 ├── data/                       # Scientific datasets, benchmarks, and neural embeddings
-│   ├── processed/              # 2,054 published papers (PubMed/arXiv), graphs, and (2054, 384) embeddings
-│   ├── benchmark/              # 240 expert-annotated pairs across 4 strata (α = 0.767)
+│   ├── processed/              # 2,054 published papers (PubMed/arXiv), 14,064 nodes, (2054, 384) embeddings
+│   ├── benchmark/              # 240 expert-annotated pairs across 4 strata / 65 families (α = 0.7174)
 │   └── README.md               # Dataset statistics, ingestion pipeline, and quality controls
 │
 └── evaluations/                # Empirical evaluations, benchmark metrics, and ablation matrices
@@ -95,8 +95,13 @@ You can run the Phase 1 verification manually anytime:
 ```bash
 python phase1_foundation/run_phase1_verification.py
 ```
-Or run the unit tests:
+Or run the full 41-test regression suite:
 ```bash
-pytest phase1_foundation/tests/ -v
+pytest -v
+```
+Run the full end-to-end evaluations (use `--real-models` on ASU SOL A100 GPU for live `roberta-large-mnli`, `all-MiniLM-L6-v2`, and `facebook/contriever`):
+```bash
+python3 phase6_evaluation_and_experiments/run_phase6_verification.py --real-models
+```
 ```
 

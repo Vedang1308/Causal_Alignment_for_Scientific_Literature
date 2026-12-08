@@ -16,7 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from phase1_foundation.schemas import DocumentRecord, BenchmarkPair
+from phase1_foundation.schemas import DocumentRecord, BenchmarkPair, RelationType
+from phase3_extraction_and_baselines.classical_baselines.graph_baselines import infer_text_polarity
 
 
 def tokenize(text: str) -> List[str]:
@@ -95,6 +96,37 @@ class BM25Retriever:
 
         ranked_indices = sorted(range(self.corpus_size), key=lambda i: scores[i], reverse=True)[:top_k]
         return [(self.doc_ids[i], scores[i]) for i in ranked_indices if scores[i] > 0]
+
+    def pair_similarity(self, doc_a: DocumentRecord, doc_b: DocumentRecord) -> float:
+        """Computes normalized BM25 overlap score between two documents in [0, 1]."""
+        q_tokens = tokenize(f"{doc_a.title} {doc_a.abstract}")
+        d_tokens = tokenize(f"{doc_b.title} {doc_b.abstract}")
+        if not q_tokens or not d_tokens:
+            return 0.0
+        tf = {}
+        for t in d_tokens:
+            tf[t] = tf.get(t, 0) + 1
+        score = 0.0
+        max_possible = 0.0
+        avg_l = max(1.0, self.avg_doc_len if self.avg_doc_len > 0 else len(d_tokens))
+        for term in set(q_tokens):
+            idf_val = self.idf.get(term, 1.0)
+            max_possible += idf_val * (self.k1 + 1.0)
+            f = tf.get(term, 0)
+            if f > 0:
+                score += idf_val * (f * (self.k1 + 1.0)) / (f + self.k1 * (1.0 - self.b + self.b * (len(d_tokens) / avg_l)))
+        return float(min(1.0, score / max(1e-6, max_possible)))
+
+    def predict_pair_relation(self, pair: BenchmarkPair, sim_threshold: float = 0.12) -> RelationType:
+        """Maps BM25 lexical similarity + surface sign opposition to 5-way relation."""
+        sim = self.pair_similarity(pair.doc_a, pair.doc_b)
+        if sim < sim_threshold:
+            return RelationType.INSUFFICIENT_COMPARABILITY
+        pa = infer_text_polarity(pair.doc_a.abstract)
+        pb = infer_text_polarity(pair.doc_b.abstract)
+        if pa != pb and (pa != 0 or pb != 0):
+            return RelationType.CONTRADICTION_CANDIDATE
+        return RelationType.AGREEMENT
 
     def evaluate_retrieval_metrics(
         self,

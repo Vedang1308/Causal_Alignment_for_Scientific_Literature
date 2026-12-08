@@ -75,11 +75,24 @@ class MaterialContext(BaseModel):
         if val_a is None or val_b is None:
             return ContextCompatibility.UNKNOWN
 
+        import re as _re
         a_norm = val_a.strip().lower()
         b_norm = val_b.strip().lower()
 
         if a_norm == b_norm:
             return ContextCompatibility.COMPATIBLE
+
+        # Same-unit numeric tolerance (e.g. 20mg vs 40mg compatible; 5mg vs 500mg incompatible)
+        m_a = _re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-z/]+)\s*", a_norm)
+        m_b = _re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-z/]+)\s*", b_norm)
+        if m_a and m_b and m_a.group(2).rstrip("s") == m_b.group(2).rstrip("s"):
+            va, vb = float(m_a.group(1)), float(m_b.group(1))
+            ratio = max(va, vb) / max(1e-9, min(va, vb))
+            if ratio <= 1.25:
+                return ContextCompatibility.COMPATIBLE
+            if ratio <= 3.5:
+                return ContextCompatibility.PARTLY_COMPATIBLE
+            return ContextCompatibility.INCOMPATIBLE
 
         # Heuristic partial overlap (e.g., "adult human patients" vs "human patients")
         if a_norm in b_norm or b_norm in a_norm:

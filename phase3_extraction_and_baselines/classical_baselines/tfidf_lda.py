@@ -16,7 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from phase1_foundation.schemas import DocumentRecord, BenchmarkPair
+from phase1_foundation.schemas import DocumentRecord, BenchmarkPair, RelationType
+from phase3_extraction_and_baselines.classical_baselines.graph_baselines import infer_text_polarity
 
 
 class TfidfLdaBaseline:
@@ -153,6 +154,45 @@ class TfidfLdaBaseline:
 
         top_indices = np.argsort(-sims)[:top_k]
         return [(self.doc_ids[i], float(sims[i])) for i in top_indices if sims[i] > 0]
+
+    def _transform_native(self, text: str) -> np.ndarray:
+        q_tokens = [w.lower() for w in re.findall(r"\b[a-zA-Z0-9_\-]{2,}\b", text)]
+        V = getattr(self, 'tfidf_matrix', np.zeros((max(1, len(self.doc_ids)), 1))).shape[1]
+        q_vec = np.zeros(V, dtype=np.float32)
+        term_to_idx = getattr(self, 'term_to_idx', {})
+        native_idf = getattr(self, 'native_idf', {})
+        for t in q_tokens:
+            if t in term_to_idx:
+                q_vec[term_to_idx[t]] += native_idf.get(t, 1.0)
+        norm = np.linalg.norm(q_vec)
+        if norm > 0:
+            q_vec /= norm
+        return q_vec
+
+    def pair_similarity(self, doc_a: DocumentRecord, doc_b: DocumentRecord) -> float:
+        """Computes TF-IDF/LDA cosine similarity between two documents."""
+        ta = f"{doc_a.title} {doc_a.abstract}"
+        tb = f"{doc_b.title} {doc_b.abstract}"
+        try:
+            from sklearn.metrics.pairwise import cosine_similarity
+            if hasattr(self, 'vectorizer') and self.vectorizer is not None:
+                va = self.vectorizer.transform([ta])
+                vb = self.vectorizer.transform([tb])
+                return float(cosine_similarity(va, vb)[0, 0])
+        except ImportError:
+            pass
+        return float(np.dot(self._transform_native(ta), self._transform_native(tb)))
+
+    def predict_pair_relation(self, pair: BenchmarkPair, sim_threshold: float = 0.14) -> RelationType:
+        """Maps TF-IDF/LDA overlap + polarity cue into 5-way relation."""
+        sim = self.pair_similarity(pair.doc_a, pair.doc_b)
+        if sim < sim_threshold:
+            return RelationType.INSUFFICIENT_COMPARABILITY
+        pa = infer_text_polarity(pair.doc_a.abstract)
+        pb = infer_text_polarity(pair.doc_b.abstract)
+        if pa != pb and (pa != 0 or pb != 0):
+            return RelationType.CONTRADICTION_CANDIDATE
+        return RelationType.AGREEMENT
 
     def evaluate_retrieval_metrics(
         self,

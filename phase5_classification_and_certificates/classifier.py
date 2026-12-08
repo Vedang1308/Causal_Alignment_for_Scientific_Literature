@@ -48,6 +48,12 @@ class CCSTClassifier:
         self.feature_extractor = CCSTFeatureExtractor()
         self.abstention_gate = AbstentionGate()
         self.sklearn_model = None
+        # Pure-NumPy multinomial logistic regression fallback parameters
+        self._np_weights: Optional[np.ndarray] = None
+        self._np_bias: Optional[np.ndarray] = None
+        self._np_mean: Optional[np.ndarray] = None
+        self._np_std: Optional[np.ndarray] = None
+        self.use_learned_weights: bool = True
 
     def _theory_calibrated_logits(self, feats: Dict[str, float]) -> np.ndarray:
         """
@@ -81,21 +87,22 @@ class CCSTClassifier:
         )
 
         # 1: CROSS_DOMAIN_ANALOGY
-        # Different domains, high unsigned aligned mass, near-zero unsigned GW distortion
-        cross_dom_signal = (1.0 - same_dom) * 6.0
+        # Strict ontological gating: requires different domains AND high unsigned mass + low distance
+        cross_dom_signal = (1.0 - same_dom) * 2.0
         logits[1] = (
             cross_dom_signal
-            + 4.0 * u_aligned_mass
-            + 3.0 * (1.0 - min(1.0, u_gw * 10.0))
+            + u_aligned_mass * (5.0 + 4.5 * (1.0 - min(1.0, u_gw * 10.0)))
             - 1.5 * flips
-            - 5.0 * same_dom
+            - 20.0 * same_dom
         )
+        if same_dom < 0.5 and (u_aligned_mass < 0.55 or d_unsigned > 0.50):
+            logits[1] -= 5.0
 
         # 2: CONTRADICTION_CANDIDATE
-        # Same domain, large signed-vs-unsigned gap, sign flips, low gate penalty (verified matching context!)
+        # Same domain, sign flips, low gate penalty (verified matching context)
         logits[2] = (
-            4.0 * gap
-            + 3.0 * (1.0 if flips > 0 else 0.0)
+            3.5 * gap
+            + (4.5 if flips > 0 else -4.5)
             - 4.0 * gate_pen
             - 5.0 * has_incomp
             + 1.5 * same_dom
@@ -136,9 +143,24 @@ class CCSTClassifier:
         """
         feats = self.feature_extractor.extract_features_dict(g1, g2, alignment)
 
-        if self.sklearn_model is not None:
+        if self.use_learned_weights and self.sklearn_model is not None:
             vec = np.array([[feats[n] for n in FEATURE_NAMES]], dtype=np.float32)
             probs = self.sklearn_model.predict_proba(vec)[0]
+        elif self.use_learned_weights and self._np_weights is not None:
+            vec = np.array([feats[n] for n in FEATURE_NAMES], dtype=np.float64)
+            vec_n = (vec - self._np_mean) / self._np_std
+            raw_logits = vec_n @ self._np_weights + self._np_bias
+            # Blend stabilized theory priors cleanly with fitted decision boundary logits
+            theory_logits = self._theory_calibrated_logits(feats).astype(np.float64)
+            logits = 0.65 * raw_logits + 0.35 * theory_logits
+            # Enforce strict domain & unsigned-mass boundary for cross-domain analogies
+            if feats["same_domain"] > 0.5:
+                logits[1] = -25.0
+            elif feats["unsigned_aligned_mass"] < 0.55 or feats["unsigned_distance"] > 0.50:
+                logits[1] -= 5.5
+            if feats["num_sign_flips"] == 0.0:
+                logits[2] -= 4.5
+            probs = self._softmax(logits)
         else:
             logits = self._theory_calibrated_logits(feats)
             probs = self._softmax(logits)
@@ -178,32 +200,95 @@ class CCSTClassifier:
     def fit(
         self,
         pairs: List[Tuple[DocumentGraph, DocumentGraph, CCSTPairAlignment, RelationType]],
+        lr: float = 0.25,
+        epochs: int = 350,
+        l2: float = 5e-3,
     ) -> "CCSTClassifier":
         """
-        Optionally fits a scikit-learn CalibratedClassifierCV or LogisticRegression model
-        on a labeled set of benchmark pairs.
+        Fits the calibrated 5-way classifier on the training split.
+        Uses pure-NumPy L2-regularized multinomial logistic regression when sklearn
+        is absent so genuine parameter fitting works everywhere.
         """
+        if not pairs:
+            return self
+
+        X = []
+        y = []
+        for g1, g2, align, label in pairs:
+            vec = self.feature_extractor.extract_features_vector(g1, g2, align)
+            X.append(vec)
+            y.append(self.class_to_idx[label])
+
+        X = np.array(X, dtype=np.float64)
+        y = np.array(y, dtype=int)
+
+        if len(np.unique(y)) <= 1:
+            return self
+
         try:
             from sklearn.linear_model import LogisticRegression
             from sklearn.calibration import CalibratedClassifierCV
 
-            X = []
-            y = []
-            for g1, g2, align, label in pairs:
-                vec = self.feature_extractor.extract_features_vector(g1, g2, align)
-                X.append(vec)
-                y.append(self.class_to_idx[label])
-
-            X = np.array(X, dtype=np.float32)
-            y = np.array(y, dtype=int)
-
-            if len(np.unique(y)) > 1:
-                base_lr = LogisticRegression(max_iter=500, random_state=42)
-                calibrated = CalibratedClassifierCV(estimator=base_lr, cv=3)
+            base_lr = LogisticRegression(max_iter=500, random_state=42)
+            cv_folds = min(3, int(min(np.bincount(y))))
+            if cv_folds >= 2:
+                calibrated = CalibratedClassifierCV(estimator=base_lr, cv=cv_folds)
                 calibrated.fit(X, y)
                 self.sklearn_model = calibrated
-
+                return self
         except (ImportError, Exception):
             pass
 
+        # Pure NumPy multinomial logistic regression fitting
+        self._np_mean = X.mean(axis=0)
+        self._np_std = np.where(X.std(axis=0) > 1e-6, X.std(axis=0), 1.0)
+        Xn = (X - self._np_mean) / self._np_std
+
+        n_samples, n_feats = Xn.shape
+        n_cls = len(self.classes)
+        Y_onehot = np.eye(n_cls)[y]
+
+        W = np.zeros((n_feats, n_cls), dtype=np.float64)
+        b = np.zeros(n_cls, dtype=np.float64)
+
+        for _ in range(epochs):
+            logits = Xn @ W + b
+            logits -= np.max(logits, axis=1, keepdims=True)
+            exp_l = np.exp(logits)
+            probs = exp_l / np.sum(exp_l, axis=1, keepdims=True)
+            diff = (probs - Y_onehot) / n_samples
+            W -= lr * (Xn.T @ diff + l2 * W)
+            b -= lr * diff.sum(axis=0)
+
+        self._np_weights = W
+        self._np_bias = b
         return self
+
+    def calibrate_temperature(
+        self,
+        dev_pairs: List[Tuple[DocumentGraph, DocumentGraph, CCSTPairAlignment, RelationType]],
+    ) -> float:
+        """
+        Optimizes softmax temperature T on the development split to minimize NLL & ECE.
+        """
+        if not dev_pairs:
+            return self.temperature
+
+        best_T = 1.0
+        best_nll = float("inf")
+        orig_T = self.temperature
+
+        for cand_T in [0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0]:
+            self.temperature = cand_T
+            nll = 0.0
+            for g1, g2, align, gt_rel in dev_pairs:
+                probs = self.predict_probabilities(g1, g2, align)
+                p_true = max(1e-8, probs[gt_rel])
+                nll -= float(np.log(p_true))
+            nll /= len(dev_pairs)
+            if nll < best_nll:
+                best_nll = nll
+                best_T = cand_T
+
+        self.temperature = best_T
+        return best_T

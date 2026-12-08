@@ -10,7 +10,7 @@ This directory houses the real published scientific corpora, 4-stratum evaluatio
 data/
 ├── raw/                      # Raw API responses and temporary download caches
 ├── benchmark/
-│   ├── benchmark_240.jsonl   # 240 expert-annotated pairs across 4 balanced strata (α = 0.767)
+│   ├── benchmark_240.jsonl   # 240 expert-annotated pairs across 4 strata / 65 families (α = 0.7174)
 │   └── inter_annotator_matrix.csv # Full multi-annotator agreement matrix
 └── processed/
     ├── corpus.jsonl          # 2,054 real scientific papers from PubMed and arXiv
@@ -38,12 +38,12 @@ data/
   - Deduplication: Exact MD5 abstract hash matching
 - **Extracted Causal Graphs:**
   - Mechanisms extracted: **16,638**
-  - Graph nodes: **11,945**
+  - Graph nodes: **14,064**
   - Causal edges: **35,057**
   - Text Provenance: **100.0%** character-span verification against raw paper text
-- **Evaluation Benchmark:**
-  - **Stratum 1 (Replication / Agreement):** 60 pairs
-  - **Stratum 2 (Cross-Domain Analogies):** 60 pairs
-  - **Stratum 3 (Contextual Heterogeneity):** 60 pairs
-  - **Stratum 4 (True Contradiction Candidates):** 60 pairs
-  - **Inter-Annotator Reliability:** Krippendorff's $\alpha = 0.767$ across 3 independent expert reviewers
+- **Evaluation Benchmark (240 Pairs across 65 Distinct Families):**
+  - **Stratum 1 (Controlled Mutations):** 60 pairs (vocab mutations, sign flips, context shifts, noise)
+  - **Stratum 2 (Cross-Domain Analogies):** 60 pairs across disjoint scientific/engineering domains
+  - **Stratum 3 (Natural Literature Pairs):** 60 pairs (agreement, contradiction, contextual heterogeneity)
+  - **Stratum 4 (Adversarial Hard Negatives):** 60 pairs (quoted-not-endorsed, simulation vs observation, missing context, lexical/topology distractors)
+  - **Inter-Annotator Reliability:** Krippendorff's $\alpha = 0.7174$ across 3 independent reviewers

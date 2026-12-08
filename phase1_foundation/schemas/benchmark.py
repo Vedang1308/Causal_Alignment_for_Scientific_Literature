@@ -70,6 +70,7 @@ class BenchmarkPair(BaseModel):
     pair_id: str = Field(description="Unique pair identifier (e.g. 'PAIR-STR1-001')")
     stratum: StratumType = Field(description="Which stratum this pair belongs to")
     subtype: StratumSubtype = Field(description="Detailed subtype / generation family")
+    family_id: Optional[str] = Field(default=None, description="Transformation/source family ID for grouped split leakage prevention")
     doc_a: DocumentRecord = Field(description="First document in the pair")
     doc_b: DocumentRecord = Field(description="Second document in the pair")
     ground_truth_relation: RelationType = Field(description="Adjudicated true relation label")

@@ -41,7 +41,7 @@ class MultiMechanismExtractor:
 
     # Polarity Lexicons
     NEGATIVE_VERBS = {
-        "decreases", "decreased", "decreasing",
+        "decreases", "decreased", "decreasing", "decrease",
         "reduces", "reduced", "reducing", "reduction",
         "inhibits", "inhibited", "inhibiting", "inhibition",
         "suppresses", "suppressed", "suppressing", "suppression",
@@ -53,21 +53,38 @@ class MultiMechanismExtractor:
         "mitigates", "mitigated", "mitigating", "mitigation",
         "lowers", "lowered", "lowering",
         "restricts", "restricted", "restricting",
+        "impairs", "impaired", "impairing",
+        "diminishes", "diminished", "diminishing",
+        "degrades", "degraded", "degrading", "degradation",
+        "disrupts", "disrupted", "disrupting",
+        "dampens", "dampened", "dampening",
+        "relaxes", "relaxed", "relaxing",
+        "curtails", "curtailed", "curtailing",
+        "eradicated", "drops", "dropped",
     }
 
     POSITIVE_VERBS = {
-        "increases", "increased", "increasing",
+        "increases", "increased", "increasing", "increase",
         "stimulates", "stimulated", "stimulating", "stimulation",
         "upregulates", "upregulated", "upregulation",
         "triggers", "triggered", "triggering",
         "enhances", "enhanced", "enhancing",
         "promotes", "promoted", "promoting",
         "induces", "induced", "inducing", "induction",
-        "elevates", "elevated", "elevating",
-        "improves", "improved", "improving",
+        "elevates", "elevated", "elevating", "elevation",
+        "improves", "improved", "improving", "improvement",
         "maximizes", "maximized", "maximizing",
         "stabilizes", "stabilized", "stabilizing",
         "accelerates", "accelerated", "accelerating",
+        "causes", "caused", "causing",
+        "drives", "driven", "driving",
+        "boosts", "boosted", "boosting",
+        "raises", "raised", "raising",
+        "worsens", "worsened", "aggravates", "aggravated",
+        "amplifies", "amplified", "strengthens", "strengthened",
+        "prolongs", "prolonged", "prolongation",
+        "maintains", "maintained", "restoring", "restores",
+        "achieves", "achieved", "yields", "yielded",
     }
 
     NULL_PATTERNS = [
@@ -145,10 +162,11 @@ class MultiMechanismExtractor:
         elif has_pos and not has_neg:
             return Polarity.NEGATIVE if has_negation else Polarity.POSITIVE
         elif has_neg and has_pos:
-            # If both, prioritize the main verb closest to the outcome
-            if "reduction" in words or "decreased" in words or "reduced" in words:
-                return Polarity.NEGATIVE
-            return Polarity.POSITIVE
+            # Prioritize the main verb closest to the outcome (last causal verb in sentence)
+            tokens = re.findall(r"\b[a-z]+\b", lower)
+            last_neg = max((i for i, w in enumerate(tokens) if w in self.NEGATIVE_VERBS), default=-1)
+            last_pos = max((i for i, w in enumerate(tokens) if w in self.POSITIVE_VERBS), default=-1)
+            return Polarity.NEGATIVE if last_neg >= last_pos else Polarity.POSITIVE
 
         return Polarity.NULL
 
@@ -174,14 +192,14 @@ class MultiMechanismExtractor:
         ctx = MaterialContext()
         lower = text.lower()
 
-        # 1. Species / System
-        if any(w in lower for w in ["patient", "patients", "human", "adults", "subjects", "participants", "clinical cohort"]):
+        # 1. Species / System (word-bounded to avoid substring hits like 'demonstrated' -> 'rat')
+        if re.search(r"\b(?:patients?|humans?|adults?|subjects?|participants?|clinical cohorts?)\b", lower):
             ctx.set_dimension(ContextDimension.SPECIES_OR_SYSTEM, "Homo sapiens (humans)")
-        elif any(w in lower for w in ["murine", "mice", "mouse", "c57bl/6", "rat", "rats", "animal model"]):
+        elif re.search(r"\b(?:murine|mice|mouse|c57bl/6|rats?|rodents?|animal models?)\b", lower):
             ctx.set_dimension(ContextDimension.SPECIES_OR_SYSTEM, "Mus musculus / Rattus (rodents)")
-        elif any(w in lower for w in ["router", "switch", "sdn", "network node", "packet", "cluster", "linux", "cloud"]):
+        elif re.search(r"\b(?:routers?|switches|sdn|network nodes?|packets?|clusters?|linux|cloud|servers?)\b", lower):
             ctx.set_dimension(ContextDimension.SPECIES_OR_SYSTEM, "Computer network / server cluster")
-        elif any(w in lower for w in ["reactor", "quadrotor", "robot", "manipulator", "aerial vehicle", "inverter"]):
+        elif re.search(r"\b(?:reactors?|quadrotors?|robots?|manipulators?|aerial vehicles?|inverters?|airfoils?)\b", lower):
             ctx.set_dimension(ContextDimension.SPECIES_OR_SYSTEM, "Mechanical / physical control plant")
         else:
             ctx.set_dimension(ContextDimension.SPECIES_OR_SYSTEM, None)
@@ -201,13 +219,16 @@ class MultiMechanismExtractor:
             ctx.set_dimension(ContextDimension.ENVIRONMENT, None)
 
         # 3. Dose or Scale
-        dose_match = re.search(r"(\d+(?:\.\d+)?\s*(?:mg|mg/kg|g|mcg|ml|gbps|mbps|rpm|v|a|kw))\b", lower)
+        dose_match = re.search(
+            r"(\d+(?:\.\d+)?\s*(?:mg/kg|mg/dl|mg|mcg|ug|mm|um|nm|ml|gbps|mbps|kbps|rpm|ghz|mhz|kw|mw))\b",
+            lower,
+        )
         if dose_match:
             ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, dose_match.group(1))
-        elif "high-dose" in lower or "toxic dose" in lower:
-            ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, "high supra-therapeutic dose")
-        elif "low-dose" in lower:
-            ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, "low therapeutic dose")
+        elif any(w in lower for w in ["high-dose", "toxic dose", "supra-therapeutic", "high-loss", "high-bandwidth", "lethal"]):
+            ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, "high-intensity / supra-therapeutic scale")
+        elif any(w in lower for w in ["low-dose", "low-latency", "sub-therapeutic", "minimal dose"]):
+            ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, "low-intensity / therapeutic scale")
         else:
             ctx.set_dimension(ContextDimension.DOSE_OR_SCALE, None)
 
@@ -215,8 +236,27 @@ class MultiMechanismExtractor:
         time_match = re.search(r"(\d+\s*(?:weeks?|months?|years?|days?|hours?|milliseconds?|ms|seconds?))\b", lower)
         if time_match:
             ctx.set_dimension(ContextDimension.TIME_HORIZON, time_match.group(1))
+        elif "chronic" in lower or "long-term" in lower or "longitudinal" in lower:
+            ctx.set_dimension(ContextDimension.TIME_HORIZON, "chronic / longitudinal")
+        elif "acute" in lower or "immediate" in lower or "short-term" in lower:
+            ctx.set_dimension(ContextDimension.TIME_HORIZON, "acute / short-term")
         else:
             ctx.set_dimension(ContextDimension.TIME_HORIZON, None)
+
+        # 5. Protocol or Assay (word-bounded)
+        if re.search(r"\b(?:randomized|rct|double-blind)\b", lower):
+            ctx.set_dimension(ContextDimension.PROTOCOL_OR_ASSAY, "randomized controlled trial")
+        elif re.search(r"\b(?:western blot|pcr|assays?|elisa|in vitro)\b", lower):
+            ctx.set_dimension(ContextDimension.PROTOCOL_OR_ASSAY, "molecular / biochemical assay")
+        elif re.search(r"\b(?:traces?|packet capture|telemetry|benchmarks?)\b", lower):
+            ctx.set_dimension(ContextDimension.PROTOCOL_OR_ASSAY, "network trace / system telemetry")
+        elif "wind tunnel" in lower:
+            ctx.set_dimension(ContextDimension.PROTOCOL_OR_ASSAY, "physical wind-tunnel test")
+
+        # 6. Other material condition (e.g., hypoxia, high-shear flow, serverless/satellite)
+        other_match = re.search(r"\b(hypoxia|ischemia|high-shear|high-loss|inviscid|turbulent|anaerobic|hyperglycemia|sepsis)\b", lower)
+        if other_match:
+            ctx.set_dimension(ContextDimension.OTHER, other_match.group(1))
 
         return ctx
 

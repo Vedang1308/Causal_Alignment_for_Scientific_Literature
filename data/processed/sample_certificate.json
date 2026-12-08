@@ -1,73 +1,46 @@
 {
-  "certificate_id": "CERT-84E14CDA",
-  "doc_a_id": "syn_1c_1",
-  "doc_b_id": "syn_1d_1",
+  "certificate_id": "CERT-0EB0C094",
+  "doc_a_id": "adv_quote_a_4",
+  "doc_b_id": "adv_quote_b_4",
   "predicted_relation": "contradiction_candidate",
   "relation_probabilities": {
-    "agreement": 0.00963656883686781,
-    "cross_domain_analogy": 0.0027961658779531717,
-    "contradiction_candidate": 0.8678238391876221,
-    "contextual_heterogeneity": 0.09813296794891357,
-    "insufficient_comparability": 0.021610548719763756
+    "agreement": 0.06632550519204046,
+    "cross_domain_analogy": 2.780542125718678e-9,
+    "contradiction_candidate": 0.7626557300241579,
+    "contextual_heterogeneity": 0.1552645089128394,
+    "insufficient_comparability": 0.015754253090420056
   },
   "abstained": false,
   "abstention_reason": null,
   "aligned_nodes": [
     {
-      "node_a_id": "population_homo_sapiens_(humans)",
-      "node_b_id": "population_homo_sapiens_(humans)",
-      "label_a": "Homo sapiens (humans)",
-      "label_b": "Homo sapiens (humans)",
+      "node_a_id": "population_computer_network_/_server_cluster",
+      "node_b_id": "population_computer_network_/_server_cluster",
+      "label_a": "Computer network / server cluster",
+      "label_b": "Computer network / server cluster",
       "role_a": "population",
       "role_b": "population",
-      "coupling_weight": 0.23075171008697729
+      "coupling_weight": 0.32830666633087247
     },
     {
-      "node_a_id": "intervention_low-dose_aspirin",
-      "node_b_id": "intervention_low-dose_aspirin_paradoxically",
-      "label_a": "Low-dose aspirin",
-      "label_b": "Low-dose aspirin paradoxically",
+      "node_a_id": "intervention_claimed_that_static_signature_regex",
+      "node_b_id": "intervention_deployments_demonstrated_static_signature_matching",
+      "label_a": "claimed that static signature regex",
+      "label_b": "deployments demonstrated static signature matching",
       "role_a": "intervention",
       "role_b": "intervention",
-      "coupling_weight": 0.07165707560137366
-    },
-    {
-      "node_a_id": "outcome_platelet_aggregation_in_post-myocardial_infarction_patients",
-      "node_b_id": "outcome_platelet_aggregation_in_post-myocardial_infarction_patients",
-      "label_a": "platelet aggregation in post-myocardial infarction patients",
-      "label_b": "platelet aggregation in post-myocardial infarction patients",
-      "role_a": "outcome",
-      "role_b": "outcome",
-      "coupling_weight": 0.15362822192992118
-    },
-    {
-      "node_a_id": "intervention_target_intervention",
-      "node_b_id": "intervention_target_intervention",
-      "label_a": "Target intervention",
-      "label_b": "Target intervention",
-      "role_a": "intervention",
-      "role_b": "intervention",
-      "coupling_weight": 0.1538288488679501
-    },
-    {
-      "node_a_id": "outcome_measured_target_outcome",
-      "node_b_id": "outcome_measured_target_outcome",
-      "label_a": "Measured target outcome",
-      "label_b": "Measured target outcome",
-      "role_a": "outcome",
-      "role_b": "outcome",
-      "coupling_weight": 0.15382904290110574
+      "coupling_weight": 0.05400833438456991
     }
   ],
   "aligned_edges": [
     {
       "edge_a": [
-        "population_homo_sapiens_(humans)",
-        "intervention_low-dose_aspirin"
+        "population_computer_network_/_server_cluster",
+        "intervention_claimed_that_static_signature_regex"
       ],
       "edge_b": [
-        "population_homo_sapiens_(humans)",
-        "intervention_low-dose_aspirin_paradoxically"
+        "population_computer_network_/_server_cluster",
+        "intervention_deployments_demonstrated_static_signature_matching"
       ],
       "sign_a": 0,
       "sign_b": 0,
@@ -77,40 +50,25 @@
     },
     {
       "edge_a": [
-        "intervention_low-dose_aspirin",
-        "outcome_platelet_aggregation_in_post-myocardial_infarction_patients"
+        "intervention_claimed_that_static_signature_regex",
+        "outcome_obfuscated_worms_in_enterprise_routers;_contrary"
       ],
       "edge_b": [
-        "intervention_low-dose_aspirin_paradoxically",
-        "outcome_platelet_aggregation_in_post-myocardial_infarction_patients"
+        "intervention_deployments_demonstrated_static_signature_matching",
+        "outcome_exploit_delivery"
       ],
-      "sign_a": -1,
-      "sign_b": 1,
+      "sign_a": 1,
+      "sign_b": -1,
       "is_sign_flip": true,
-      "edge_type_a": "inhibits",
-      "edge_type_b": "causes"
-    },
-    {
-      "edge_a": [
-        "population_homo_sapiens_(humans)",
-        "intervention_target_intervention"
-      ],
-      "edge_b": [
-        "population_homo_sapiens_(humans)",
-        "intervention_target_intervention"
-      ],
-      "sign_a": 0,
-      "sign_b": 0,
-      "is_sign_flip": false,
-      "edge_type_a": "regulates",
-      "edge_type_b": "regulates"
+      "edge_type_a": "causes",
+      "edge_type_b": "inhibits"
     }
   ],
   "context_diffs": [
     {
       "dimension": "species_or_system",
-      "value_a": "Homo sapiens (humans)",
-      "value_b": "Homo sapiens (humans)",
+      "value_a": "Computer network / server cluster",
+      "value_b": "Computer network / server cluster",
       "compatibility": 1.0
     },
     {
@@ -121,9 +79,9 @@
     },
     {
       "dimension": "dose_or_scale",
-      "value_a": "low therapeutic dose",
-      "value_b": "low therapeutic dose",
-      "compatibility": 1.0
+      "value_a": null,
+      "value_b": null,
+      "compatibility": -1.0
     },
     {
       "dimension": "time_horizon",
@@ -133,46 +91,36 @@
     }
   ],
   "matched_context_fields": [
-    "species_or_system: 'Homo sapiens (humans)' == 'Homo sapiens (humans)'",
-    "dose_or_scale: 'low therapeutic dose' == 'low therapeutic dose'"
+    "species_or_system: 'Computer network / server cluster' == 'Computer network / server cluster'"
   ],
   "incompatible_context_fields": [],
   "unknown_context_fields": [
     "environment (missing in one or both documents)",
+    "dose_or_scale (missing in one or both documents)",
     "time_horizon (missing in one or both documents)"
   ],
   "minimal_disagreement_set": [
-    "Conflicting causal link: Doc A [intervention_low-dose_aspirin -> outcome_platelet_aggregation_in_post-myocardial_infarction_patients (NEGATIVE)] opposes Doc B [intervention_low-dose_aspirin_paradoxically -> outcome_platelet_aggregation_in_post-myocardial_infarction_patients (POSITIVE)]"
+    "Conflicting causal link: Doc A [intervention_claimed_that_static_signature_regex -> outcome_obfuscated_worms_in_enterprise_routers;_contrary (POSITIVE)] opposes Doc B [intervention_deployments_demonstrated_static_signature_matching -> outcome_exploit_delivery (NEGATIVE)]"
   ],
   "unmatched_mechanisms_a": [
-    "Node mediator_quantitative_western_blot_assays"
+    "Node outcome_obfuscated_worms_in_enterprise_routers;_contrary"
   ],
-  "unmatched_mechanisms_b": [],
+  "unmatched_mechanisms_b": [
+    "Node outcome_exploit_delivery"
+  ],
   "evidence_spans_a": [
     {
       "start_char": 0,
-      "end_char": 85,
-      "text": "Low-dose aspirin reduces platelet aggregation in post-myocardial infarction patients.",
-      "section": "Abstract"
-    },
-    {
-      "start_char": 86,
-      "end_char": 170,
-      "text": "Results were confirmed via quantitative Western blot assays and clinical monitoring.",
+      "end_char": 208,
+      "text": "Prior reports claimed that static signature regex blocks obfuscated worms in enterprise routers; contrary to previous claims, our benchmark confirms static rules increase false bypasses in enterprise routers.",
       "section": "Abstract"
     }
   ],
   "evidence_spans_b": [
     {
       "start_char": 0,
-      "end_char": 100,
-      "text": "Low-dose aspirin paradoxically elevates platelet aggregation in post-myocardial infarction patients.",
-      "section": "Abstract"
-    },
-    {
-      "start_char": 101,
-      "end_char": 205,
-      "text": "Identical assay protocols and population cohorts confirmed significant effect in the opposing direction.",
+      "end_char": 97,
+      "text": "Enterprise router deployments demonstrated static signature matching eliminates exploit delivery.",
       "section": "Abstract"
     }
   ],

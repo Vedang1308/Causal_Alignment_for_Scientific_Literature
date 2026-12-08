@@ -1,5 +1,6 @@
 {
   "total_pairs": 240,
+  "unique_families": 65,
   "strata_breakdown": {
     "stratum_1_controlled": 60,
     "stratum_2_analogies": 60,

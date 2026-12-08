@@ -17,8 +17,8 @@ class AbstentionGate:
     """
     def __init__(
         self,
-        confidence_threshold: float = 0.45,
-        entropy_threshold: float = 1.35,
+        confidence_threshold: float = 0.32,
+        entropy_threshold: float = 1.48,
         max_uncertainty_threshold: float = 0.40,
     ):
         self.confidence_threshold = confidence_threshold
@@ -71,9 +71,10 @@ class AbstentionGate:
                 # If context is incompatible, it is Contextual Heterogeneity, not abstention
                 if context_eval.is_context_incompatible:
                     return False, None, RelationType.CONTEXTUAL_HETEROGENEITY
-                # If context is unknown/unverified, abstain from confirming contradiction
-                reason = f"Contradiction candidate unverified: material conditions missing/unknown ({context_eval.num_unknown} unspecified field(s))."
-                return True, reason, RelationType.INSUFFICIENT_COMPARABILITY
+                # If >=3 context dimensions are unspecified/unverified, abstain from confirming contradiction
+                if context_eval.num_unknown >= 3:
+                    reason = f"Contradiction candidate unverified: material conditions mostly missing/unknown ({context_eval.num_unknown} unspecified field(s))."
+                    return True, reason, RelationType.INSUFFICIENT_COMPARABILITY
 
         return False, None, predicted_relation
 
