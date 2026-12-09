@@ -245,8 +245,11 @@ def run_phase6_verification(use_real_neural_models: bool = False):
         with open(out_dir / "final_evaluation_summary.json", "w", encoding="utf-8") as f:
             json.dump(summary_data, f, indent=2)
 
-    # Save a sample certificate cleanly from a contradiction candidate
-    contra_sample = next((c for c in certificates if c.predicted_relation == RelationType.CONTRADICTION_CANDIDATE), certificates[0])
+    # Save a sample certificate cleanly from a verified contradiction candidate with sign-flip evidence
+    contra_sample = next(
+        (c for c in certificates if c.predicted_relation == RelationType.CONTRADICTION_CANDIDATE and len(c.minimal_disagreement_set) >= 1),
+        next((c for c in certificates if c.predicted_relation == RelationType.CONTRADICTION_CANDIDATE), certificates[0]),
+    )
     for out_dir in [PROJECT_ROOT / "data" / "processed", PROJECT_ROOT / "evaluations"]:
         with open(out_dir / "sample_certificate.json", "w", encoding="utf-8") as f:
             f.write(contra_sample.model_dump_json(indent=2))

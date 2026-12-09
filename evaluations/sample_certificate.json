@@ -1,14 +1,14 @@
 {
-  "certificate_id": "CERT-0EB0C094",
+  "certificate_id": "CERT-75CB716A",
   "doc_a_id": "adv_quote_a_4",
   "doc_b_id": "adv_quote_b_4",
   "predicted_relation": "contradiction_candidate",
   "relation_probabilities": {
-    "agreement": 0.06632550519204046,
-    "cross_domain_analogy": 2.780542125718678e-9,
-    "contradiction_candidate": 0.7626557300241579,
-    "contextual_heterogeneity": 0.1552645089128394,
-    "insufficient_comparability": 0.015754253090420056
+    "agreement": 0.06646784644666265,
+    "cross_domain_analogy": 2.7820656503285706e-9,
+    "contradiction_candidate": 0.762439616299918,
+    "contextual_heterogeneity": 0.15529064416639163,
+    "insufficient_comparability": 0.015801890304962003
   },
   "abstained": false,
   "abstention_reason": null,

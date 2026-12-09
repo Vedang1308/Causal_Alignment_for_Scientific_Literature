@@ -87,7 +87,7 @@ class CCSTClassifier:
         )
 
         # 1: CROSS_DOMAIN_ANALOGY
-        # Strict ontological gating: requires different domains AND high unsigned mass + low distance
+        # Different domains, substantial unsigned aligned mass, low unsigned GW distortion
         cross_dom_signal = (1.0 - same_dom) * 2.0
         logits[1] = (
             cross_dom_signal
@@ -95,8 +95,6 @@ class CCSTClassifier:
             - 1.5 * flips
             - 20.0 * same_dom
         )
-        if same_dom < 0.5 and (u_aligned_mass < 0.55 or d_unsigned > 0.50):
-            logits[1] -= 5.0
 
         # 2: CONTRADICTION_CANDIDATE
         # Same domain, sign flips, low gate penalty (verified matching context)
@@ -145,26 +143,28 @@ class CCSTClassifier:
 
         if self.use_learned_weights and self.sklearn_model is not None:
             vec = np.array([[feats[n] for n in FEATURE_NAMES]], dtype=np.float32)
-            probs = self.sklearn_model.predict_proba(vec)[0]
+            sk_probs = np.clip(self.sklearn_model.predict_proba(vec)[0], 1e-8, 1.0)
+            raw_logits = np.log(sk_probs)
+            theory_logits = self._theory_calibrated_logits(feats).astype(np.float64)
+            logits = 0.65 * raw_logits + 0.35 * theory_logits
         elif self.use_learned_weights and self._np_weights is not None:
             vec = np.array([feats[n] for n in FEATURE_NAMES], dtype=np.float64)
             vec_n = (vec - self._np_mean) / self._np_std
             raw_logits = vec_n @ self._np_weights + self._np_bias
-            # Blend stabilized theory priors cleanly with fitted decision boundary logits
             theory_logits = self._theory_calibrated_logits(feats).astype(np.float64)
             logits = 0.65 * raw_logits + 0.35 * theory_logits
-            # Enforce strict domain & unsigned-mass boundary for cross-domain analogies
-            if feats["same_domain"] > 0.5:
-                logits[1] = -25.0
-            elif feats["unsigned_aligned_mass"] < 0.55 or feats["unsigned_distance"] > 0.50:
-                logits[1] -= 5.5
-            if feats["num_sign_flips"] == 0.0:
-                logits[2] -= 4.5
-            probs = self._softmax(logits)
         else:
-            logits = self._theory_calibrated_logits(feats)
-            probs = self._softmax(logits)
+            logits = self._theory_calibrated_logits(feats).astype(np.float64)
 
+        # Shared ontological boundaries across all classifier backends (applied once)
+        if feats["same_domain"] > 0.5:
+            logits[1] = -25.0
+        elif feats["unsigned_aligned_mass"] < 0.55 or feats["unsigned_distance"] > 0.60:
+            logits[1] -= 5.0
+        if feats["num_sign_flips"] == 0.0:
+            logits[2] -= 4.5
+
+        probs = self._softmax(logits)
         return {cls: float(probs[i]) for i, cls in enumerate(self.classes)}
 
     def predict(
