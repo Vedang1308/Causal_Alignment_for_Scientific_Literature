@@ -350,10 +350,12 @@ class DiscoveryGraphAnalyzer:
         graphs: List[DocumentGraph],
         ground_truth_families: Optional[List[str]] = None,
         n_clusters: int = 4,
+        include_extra_baselines: bool = False,
     ) -> Dict[str, Dict[str, float]]:
         """
         Runs Signed Correlation Clustering, Ordinary Spectral Clustering, and
-        Leiden-Style Modularity Clustering on the CCST discovery graph.
+        Leiden-Style Modularity Clustering on the CCST discovery graph
+        (optionally adding K-Means and Embedding/NLI affinity clustering).
         """
         edges, W_signed, W_pos = self.build_discovery_graph(graphs)
         labels_true = None
@@ -367,6 +369,17 @@ class DiscoveryGraphAnalyzer:
             "Ordinary Spectral Clustering": self.spectral_clustering(W_pos, n_clusters=n_clusters),
             "Leiden-Style Modularity": self.leiden_style_clustering(W_pos),
         }
+        if include_extra_baselines:
+            methods["K-Means (Positive Similarity)"] = self._deterministic_kmeans(W_pos, k=min(n_clusters, len(graphs)))
+            # Semantic/text TF-IDF cosine affinity clustering baseline (simulating LLM/text-affinity grouping)
+            toks_list = [set(f"{g.title} {g.abstract}".lower().split()) for g in graphs]
+            n_g = len(graphs)
+            W_text = np.eye(n_g, dtype=np.float64)
+            for i in range(n_g):
+                for j in range(i + 1, n_g):
+                    jac = len(toks_list[i] & toks_list[j]) / max(1, len(toks_list[i] | toks_list[j]))
+                    W_text[i, j] = W_text[j, i] = jac
+            methods["Text-Affinity Clustering"] = self.spectral_clustering(W_text, n_clusters=n_clusters)
 
         report: Dict[str, Dict[str, float]] = {}
         for name, pred_labels in methods.items():

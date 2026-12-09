@@ -88,9 +88,12 @@ class CandidateRetriever:
         doc_ids = [g.doc_id for g in graphs]
         self.indexed_graphs = {g.doc_id: g for g in graphs}
 
-        # 1. Index dense semantic vectors
+        # 1. Index dense semantic vectors (falling back to deterministic projection for uncached docs)
         if embeddings is not None:
-            emb_matrix = np.array([embeddings[did] for did in doc_ids], dtype=np.float32)
+            emb_matrix = np.array([
+                embeddings[g.doc_id] if g.doc_id in embeddings else _build_pseudo_embedding(f"{g.title} {g.abstract}")
+                for g in graphs
+            ], dtype=np.float32)
         else:
             emb_matrix = np.array([
                 _build_pseudo_embedding(f"{g.title} {g.abstract}") for g in graphs

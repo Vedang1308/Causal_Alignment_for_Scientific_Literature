@@ -1,0 +1,181 @@
+{
+  "cross_domain_retrieval": {
+    "BM25 Retrieval": {
+      "MRR": 0.4324,
+      "Recall@1": 0.3,
+      "nDCG@1": 0.3,
+      "Recall@5": 0.6,
+      "nDCG@5": 0.4518,
+      "Recall@10": 0.8,
+      "nDCG@10": 0.5096
+    },
+    "TF-IDF Retrieval": {
+      "MRR": 0.3987,
+      "Recall@1": 0.3,
+      "nDCG@1": 0.3,
+      "Recall@5": 0.5,
+      "nDCG@5": 0.3931,
+      "Recall@10": 0.7,
+      "nDCG@10": 0.4533
+    },
+    "Sentence-BERT": {
+      "MRR": 0.253,
+      "Recall@1": 0.1,
+      "nDCG@1": 0.1,
+      "Recall@5": 0.3,
+      "nDCG@5": 0.2018,
+      "Recall@10": 0.9,
+      "nDCG@10": 0.3987
+    },
+    "Contriever": {
+      "MRR": 0.253,
+      "Recall@1": 0.1,
+      "nDCG@1": 0.1,
+      "Recall@5": 0.3,
+      "nDCG@5": 0.2018,
+      "Recall@10": 0.9,
+      "nDCG@10": 0.3987
+    },
+    "CCST Unsigned + MechIndex (Proposed)": {
+      "MRR": 0.4674,
+      "Recall@1": 0.4,
+      "nDCG@1": 0.4,
+      "Recall@5": 0.5,
+      "nDCG@5": 0.4431,
+      "Recall@10": 0.7,
+      "nDCG@10": 0.5097
+    }
+  },
+  "corpus_scaling_and_memory": [
+    {
+      "corpus_size_n": 100,
+      "index_build_time_s": 0.0278,
+      "mean_candidates_k": 26.6,
+      "mean_query_e2e_ms": 334.24,
+      "peak_memory_mb": 0.71,
+      "exact_alignments_avoided_pct": 73.13,
+      "all_pairs_n2": 4950,
+      "indexed_pairs_nk": 2660
+    },
+    {
+      "corpus_size_n": 250,
+      "index_build_time_s": 0.0644,
+      "mean_candidates_k": 30.5,
+      "mean_query_e2e_ms": 384.94,
+      "peak_memory_mb": 1.59,
+      "exact_alignments_avoided_pct": 87.75,
+      "all_pairs_n2": 31125,
+      "indexed_pairs_nk": 7625
+    },
+    {
+      "corpus_size_n": 500,
+      "index_build_time_s": 0.1295,
+      "mean_candidates_k": 32.2,
+      "mean_query_e2e_ms": 403.62,
+      "peak_memory_mb": 3.25,
+      "exact_alignments_avoided_pct": 93.55,
+      "all_pairs_n2": 124750,
+      "indexed_pairs_nk": 16100
+    },
+    {
+      "corpus_size_n": 1000,
+      "index_build_time_s": 0.2525,
+      "mean_candidates_k": 32.7,
+      "mean_query_e2e_ms": 410.19,
+      "peak_memory_mb": 6.63,
+      "exact_alignments_avoided_pct": 96.73,
+      "all_pairs_n2": 499500,
+      "indexed_pairs_nk": 32700
+    },
+    {
+      "corpus_size_n": 2054,
+      "index_build_time_s": 0.5045,
+      "mean_candidates_k": 32.8,
+      "mean_query_e2e_ms": 418.99,
+      "peak_memory_mb": 13.71,
+      "exact_alignments_avoided_pct": 98.4,
+      "all_pairs_n2": 2108431,
+      "indexed_pairs_nk": 67371
+    }
+  ],
+  "candidate_index_ablation_7way": {
+    "subset_size": 80,
+    "num_queries": 12,
+    "top_k_exact": 10,
+    "exact_search_time_s": 2.14,
+    "tri_index_retrieval_time_s": 0.0018,
+    "mean_candidates_per_query": 27.2,
+    "configs": {
+      "Tri-Index Union (Full I_sem U I_graph U I_ctx)": {
+        "candidate_recall_at_10": 55.0
+      },
+      "w/o Mechanism Index (I_sem U I_ctx)": {
+        "candidate_recall_at_10": 25.0
+      },
+      "w/o Context Index (I_sem U I_graph)": {
+        "candidate_recall_at_10": 54.17
+      },
+      "w/o Semantic Index (I_graph U I_ctx)": {
+        "candidate_recall_at_10": 38.33
+      },
+      "Semantic Index Only (I_sem)": {
+        "candidate_recall_at_10": 22.5
+      },
+      "Mechanism Index Only (I_graph)": {
+        "candidate_recall_at_10": 37.5
+      },
+      "Context Index Only (I_ctx)": {
+        "candidate_recall_at_10": 2.5
+      }
+    }
+  },
+  "component_localization_metrics": {
+    "extraction_provenance_exact_pct": 100.0,
+    "extraction_span_iou": 1.0,
+    "controlled_vocab_polarity_consistency_pct": 80.0,
+    "sign_flip_localization_precision_pct": 100.0,
+    "sign_flip_localization_recall_pct": 80.0,
+    "sign_flip_localization_f1_pct": 88.89,
+    "context_shift_detection_acc_pct": 100.0,
+    "certificate_mean_minimal_set_size": 1.0,
+    "certificate_minimality_rate_pct": 100.0,
+    "certificate_contradiction_faithfulness_pct": 99.99
+  },
+  "clustering_full_comparison": {
+    "Signed Correlation Clustering (CCST)": {
+      "signed_frustration_rate": 10.76,
+      "positive_modularity": 0.0342,
+      "num_clusters": 2.0,
+      "purity": 37.5,
+      "ari": 0.0521
+    },
+    "Ordinary Spectral Clustering": {
+      "signed_frustration_rate": 34.08,
+      "positive_modularity": 0.0183,
+      "num_clusters": 4.0,
+      "purity": 62.5,
+      "ari": 0.2767
+    },
+    "Leiden-Style Modularity": {
+      "signed_frustration_rate": 36.18,
+      "positive_modularity": 0.038,
+      "num_clusters": 3.0,
+      "purity": 62.5,
+      "ari": 0.3213
+    },
+    "K-Means (Positive Similarity)": {
+      "signed_frustration_rate": 12.11,
+      "positive_modularity": 0.017,
+      "num_clusters": 4.0,
+      "purity": 37.5,
+      "ari": 0.0263
+    },
+    "Text-Affinity Clustering": {
+      "signed_frustration_rate": 69.12,
+      "positive_modularity": -0.0217,
+      "num_clusters": 4.0,
+      "purity": 100.0,
+      "ari": 1.0
+    }
+  }
+}

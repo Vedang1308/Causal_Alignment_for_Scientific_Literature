@@ -151,10 +151,37 @@ def evaluate_benchmark_agreement(benchmark_file: Path) -> Dict[str, Any]:
     return results
 
 
+def export_annotator_matrix_csv(benchmark_file: Path, output_csv_path: Path) -> Path:
+    """Exports per-pair multi-annotator nominal votes to inter_annotator_matrix.csv."""
+    import csv
+
+    output_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(benchmark_file, "r", encoding="utf-8") as f:
+        pairs = [BenchmarkPair.model_validate_json(line.strip()) for line in f if line.strip()]
+
+    annotated = [p for p in pairs if len(p.annotations) >= 2]
+    annotators = sorted({v.annotator_id for p in annotated for v in p.annotations})
+    with open(output_csv_path, "w", encoding="utf-8", newline="") as out_f:
+        writer = csv.writer(out_f)
+        writer.writerow(["pair_id", "stratum", "family_id", "ground_truth_relation"] + annotators)
+        for p in annotated:
+            vote_map = {v.annotator_id: v.assigned_relation.value for v in p.annotations}
+            writer.writerow([
+                p.pair_id,
+                p.stratum.value,
+                p.family_id or "",
+                p.ground_truth_relation.value,
+                *[vote_map.get(a, "") for a in annotators],
+            ])
+    return output_csv_path
+
+
 if __name__ == "__main__":
     b_file = PROJECT_ROOT / "data" / "benchmark" / "benchmark_240.jsonl"
     if b_file.exists():
         res = evaluate_benchmark_agreement(b_file)
+        csv_path = export_annotator_matrix_csv(b_file, b_file.parent / "inter_annotator_matrix.csv")
+        print(f"Exported annotator matrix to {csv_path}")
         print("Inter-Annotator Agreement Report:")
         print(json.dumps(res, indent=2))
     else:

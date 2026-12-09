@@ -22,6 +22,9 @@ from phase6_evaluation_and_experiments.run_ablations import run_extended_ablatio
 from phase6_evaluation_and_experiments.additional_experiments import (
     run_candidate_recall_benchmark,
     run_privacy_utility_benchmark,
+    evaluate_cross_domain_retrieval,
+    run_scaling_and_memory_benchmark,
+    evaluate_component_localization_metrics,
 )
 
 
@@ -59,3 +62,21 @@ def test_extended_ablations_candidate_recall_and_privacy_utility():
     priv_res = run_privacy_utility_benchmark(sample_pairs, CCSTClassifier())
     assert set(priv_res.keys()) == {"policy_none", "policy_partial", "policy_strict"}
     assert priv_res["policy_strict"]["identifier_retention_pct"] <= priv_res["policy_none"]["identifier_retention_pct"]
+
+
+def test_scaling_cross_domain_and_localization_metrics():
+    g_a, g_b, g_c, g_d = _create_sample_graphs()
+    scale_rows = run_scaling_and_memory_benchmark([g_a, g_b, g_c, g_d], subset_sizes=[4], num_queries=2)
+    assert len(scale_rows) == 1
+    assert scale_rows[0]["corpus_size_n"] == 4
+    assert scale_rows[0]["peak_memory_mb"] >= 0.0
+
+    bench_path = PROJECT_ROOT / "data" / "benchmark" / "benchmark_240.jsonl"
+    bench_objs = [BenchmarkPair.model_validate_json(line) for line in open(bench_path, "r", encoding="utf-8") if line.strip()]
+    loc = evaluate_component_localization_metrics(bench_objs[:30])
+    assert loc["extraction_provenance_exact_pct"] == 100.0
+    assert loc["sign_flip_localization_f1_pct"] >= 0.0
+
+    cd_ret = evaluate_cross_domain_retrieval(bench_objs[:80], {})
+    assert "CCST Unsigned + MechIndex (Proposed)" in cd_ret
+
