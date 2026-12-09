@@ -30,6 +30,14 @@
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+
 \begin{document}
 
 \title{Context-Conditioned Causal Alignment for Scientific Literature: Separating Cross-Domain Analogies, True Contradictions, and Contextual Heterogeneity}
@@ -44,7 +52,7 @@ Tempe, AZ, USA}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
 Tempe, AZ, USA}
-\and
+\linebreakand
 \IEEEauthorblockN{Shravan Krishna Vijay}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
@@ -54,7 +62,7 @@ Tempe, AZ, USA}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
 Tempe, AZ, USA}
-\and
+\linebreakand
 \IEEEauthorblockN{Tarun Kumar Bantupalli}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
