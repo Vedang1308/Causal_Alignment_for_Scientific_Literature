@@ -2,7 +2,7 @@
 
 > **Separating Cross-Domain Analogies, True Contradictions, and Contextual Heterogeneity**  
 > *SWM Group Project — Arizona State University*  
-> **Authors:** Shravan Krishna Vijay, Sri Harshith Goli, Subhash Shivaprasad, Tarun Kumar Bantupalli, Vedang Vasant Avaghade
+> **Authors:** Vedang Vasant Avaghade, Sri Harshith Goli, Shravan Krishna Vijay, Subhash Shivaprasad, Tarun Kumar Bantupalli
 
 ---
 

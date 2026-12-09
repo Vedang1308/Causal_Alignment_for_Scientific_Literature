@@ -10,7 +10,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
-\usepackage{url}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
 \usepackage{tikz}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
@@ -35,12 +35,17 @@
 \title{Context-Conditioned Causal Alignment for Scientific Literature: Separating Cross-Domain Analogies, True Contradictions, and Contextual Heterogeneity}
 
 \author{
-\IEEEauthorblockN{Shravan Krishna Vijay}
+\IEEEauthorblockN{Vedang Vasant Avaghade}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
 Tempe, AZ, USA}
 \and
 \IEEEauthorblockN{Sri Harshith Goli}
+\IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
+\textit{Arizona State University}\\
+Tempe, AZ, USA}
+\and
+\IEEEauthorblockN{Shravan Krishna Vijay}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
 Tempe, AZ, USA}
@@ -51,11 +56,6 @@ Tempe, AZ, USA}
 Tempe, AZ, USA}
 \and
 \IEEEauthorblockN{Tarun Kumar Bantupalli}
-\IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
-\textit{Arizona State University}\\
-Tempe, AZ, USA}
-\and
-\IEEEauthorblockN{Vedang Vasant Avaghade}
 \IEEEauthorblockA{\textit{School of Computing and Augmented Intelligence} \\
 \textit{Arizona State University}\\
 Tempe, AZ, USA}
@@ -98,11 +98,11 @@ Here, \textit{contradiction candidate} deliberately denotes structural and seman
 \section{Related Works}
 Prior literature spanning analogical search, structured graph comparison, contradiction analysis, and corpus clustering informs different pieces of CCST, as summarized in Table~\ref{tab:sota_compare}.
 
-\textbf{Analogical Search and Causal Extraction.} Hope et al. and Kang et al.~\cite{b1} demonstrate that schema-level representations help retrieve purpose- or mechanism-analogous papers across disjoint domains, while Xiang et al.~\cite{b2} model document-level event causality using hypergraphs. However, analogical search systems do not explicitly verify material experimental conditions or localize polarity inversions inside contradictions.
+\textbf{Analogical Search and Causal Extraction.} Kang et al.~\cite{b1} demonstrate that purpose-and-mechanism schema representations help retrieve analogous papers across disjoint domains, while Xiang et al.~\cite{b2} model document-level event causality using hypergraphs. However, analogical search systems do not explicitly verify material experimental conditions or localize polarity inversions inside contradictions.
 
-\textbf{Optimal Transport on Attributed Graphs.} Fused Gromov-Wasserstein (FGW)~\cite{b3} combines node feature distances with intra-graph structural distances. Fused Network GW~\cite{b4} extends edge attribute handling, and LinearFGW~\cite{b5} accelerates matching via barycentric projections. Yet balanced FGW enforces full marginal mass conservation—forcing spurious matches on multi-claim abstracts with extraneous findings—and lacks both dual signed/unsigned views and scope gating.
+\textbf{Optimal Transport on Attributed Graphs.} Vayer et al.'s Fused Gromov-Wasserstein (FGW)~\cite{b3} combines node feature distances with intra-graph structural distances. Yang et al.'s Fused Network GW~\cite{b4} extends edge attribute handling, and Nguyen and Tsuda's LinearFGW~\cite{b5} accelerates matching via barycentric projections. Yet balanced FGW enforces full marginal mass conservation—forcing spurious matches on multi-claim abstracts with extraneous findings—and lacks both dual signed/unsigned views and scope gating.
 
-\textbf{Contradiction Analysis, Clustering, and Embeddings.} In biomedical informatics, Rosemblat et al.~\cite{b6} show that apparent conflicts frequently arise from population, species, or dosage shifts. Graph clustering advances include curvature-based partitioning~\cite{b7} and LLM-supervised document clustering~\cite{b8}, neither of which treats negative contradiction links as signed separation constraints. Conversely, standard lexical retrieval (BM25~\cite{b11}, TF-IDF/LDA~\cite{b12}) and modern dense retrievers (Sentence-BERT~\cite{b9}, Contriever~\cite{b10}) or transformer NLI models lack structural role alignment and mistake contextual differences for direct contradictions.
+\textbf{Contradiction Analysis, Clustering, and Embeddings.} In biomedical informatics, Rosemblat et al.~\cite{b6} show that apparent conflicts frequently arise from population, species, or dosage shifts. Graph clustering advances include curvature-based partitioning (Tian et al.~\cite{b7}) and LLM-supervised document clustering (Ashkenazi et al.~\cite{b8}), neither of which treats negative contradiction links as signed separation constraints. Conversely, modern dense retrievers (Sentence-BERT~\cite{b9}, Contriever~\cite{b10}) and standard lexical retrieval (BM25~\cite{b11}, TF-IDF/LDA~\cite{b12}) or transformer NLI models lack structural role alignment and mistake contextual differences for direct contradictions.
 
 \begin{table}[t]
 \centering
@@ -261,7 +261,7 @@ The \textbf{240 evaluated pairs} span \textbf{65 distinct transformation and sou
 \section{Evaluations}
 
 \subsection{Experimental Protocol and Neural GPU Execution}
-All baseline comparisons and ablations were executed end-to-end dynamically without hardcoded predictions on the \textbf{ASU SOL Supercomputer (NVIDIA A100 GPU)} under \texttt{{-}{-}real-models}, loading live pre-trained weights for \texttt{sentence-transformers/all-MiniLM-L6-v2}, \texttt{facebook/contriever}, and \texttt{roberta-large-mnli} alongside classical baselines (\texttt{BM25}, \texttt{TF-IDF+LDA}, hand-crafted alignment \texttt{LogReg}, \texttt{Graph Edit Distance}, and \texttt{Ordinary FGW}). Confidence intervals reflect \textbf{1,000 bootstrap resamples}, and reproducibility is verified across \textbf{5 random seeds} (\{42, 101, 202, 303, 404\}).
+All baseline comparisons and ablations were executed end-to-end dynamically without hardcoded predictions on the \textbf{ASU SOL Supercomputer (NVIDIA A100 GPU)} under \texttt{{-}{-}real-models}, loading live pre-trained weights for Sentence-BERT~\cite{b9} (\texttt{sentence-transformers/all-MiniLM-L6-v2}), Contriever~\cite{b10} (\texttt{facebook/contriever}), and \texttt{roberta-large-mnli} alongside classical baselines (BM25~\cite{b11}, TF-IDF+LDA~\cite{b12}, hand-crafted alignment \texttt{LogReg}, Graph Edit Distance, and Ordinary FGW~\cite{b3}). Confidence intervals reflect \textbf{1,000 bootstrap resamples}, and reproducibility is verified across \textbf{5 random seeds} (\{42, 101, 202, 303, 404\}).
 
 \subsection{Main Held-Out Comparison and Five-Seed Robustness}
 Table~\ref{tab:main_results} and Fig.~\ref{fig:main_bar} report held-out test performance across all 10 systems. Full CCST achieves the strongest overall \textbf{Macro-F1 of 84.7\%} (95\% CI $[70.1, 93.5]$, Accuracy \textbf{87.5\%}) while maintaining \textbf{0.0\% False Contradictions}, \textbf{100.0\% Cross-Domain Analogy Recall}, the lowest calibration error (\textbf{ECE = 0.1639} vs.\ 0.60--0.81 for neural baselines), and \textbf{6.74\,ms} per-pair inference latency. Every neural baseline (\texttt{Sentence-BERT}, \texttt{Contriever}, \texttt{RoBERTa-large-MNLI}) and \texttt{Direct LLM Judge} suffers \textbf{100.0\% false contradictions} on context-shifted hard negatives and \textbf{0.0\% analogy recall}, yielding $10.4\%$--$30.8\%$ Macro-F1. By contrast, CCST achieves \textbf{100.0\% F1} on both \textit{contextual heterogeneity} and \textit{cross-domain analogy} and \textbf{90.32\% F1} on \textit{agreement}.
@@ -278,13 +278,13 @@ Across \textbf{5 random grouped seeds}, CCST maintains a mean \textbf{Macro-F1 o
 \toprule
 \textbf{System} & \textbf{F1(\%)} & \textbf{95\% CI} & \textbf{FC(\%)} & \textbf{Ana(\%)} & \textbf{ms} \\
 \midrule
-BM25 Retrieval & 22.1 & [11.8, 30.4] & 0.0 & 0.0 & 0.02 \\
-TF-IDF + LDA & 26.8 & [17.1, 35.1] & 28.6 & 0.0 & 0.93 \\
+BM25 Retrieval~\cite{b11} & 22.1 & [11.8, 30.4] & 0.0 & 0.0 & 0.02 \\
+TF-IDF + LDA~\cite{b12} & 26.8 & [17.1, 35.1] & 28.6 & 0.0 & 0.93 \\
 LogReg (Hand-Crafted) & 79.1 & [65.8, 90.5] & 0.0 & 100.0 & 0.03 \\
 Graph Edit Distance & 50.2 & [43.0, 55.4] & 42.9 & 100.0 & 0.22 \\
-Ordinary FGW & 45.1 & [31.7, 52.9] & 0.0 & 100.0 & 6.41 \\
-Sentence-BERT (CUDA) & 23.9 & [14.7, 31.8] & 100.0 & 0.0 & 4.65 \\
-Contriever (CUDA) & 10.4 & [5.0, 16.0] & 100.0 & 0.0 & 7.73 \\
+Ordinary FGW~\cite{b3} & 45.1 & [31.7, 52.9] & 0.0 & 100.0 & 6.41 \\
+Sentence-BERT (CUDA)~\cite{b9} & 23.9 & [14.7, 31.8] & 100.0 & 0.0 & 4.65 \\
+Contriever (CUDA)~\cite{b10} & 10.4 & [5.0, 16.0] & 100.0 & 0.0 & 7.73 \\
 Transformer NLI (CUDA) & 30.8 & [20.8, 39.1] & 100.0 & 0.0 & 14.76 \\
 Direct LLM Judge & 20.4 & [10.4, 29.8] & 100.0 & 0.0 & 0.01 \\
 \textbf{Full CCST (Proposed)} & \textbf{84.7} & \textbf{[70.1, 93.5]} & \textbf{0.0} & \textbf{100.0} & 6.74 \\
@@ -299,7 +299,7 @@ Direct LLM Judge & 20.4 & [10.4, 29.8] & 100.0 & 0.0 & 0.01 \\
     ybar,
     bar width=5.5pt,
     width=\columnwidth,
-    height=4.8cm,
+    height=4.3cm,
     ymin=0, ymax=115,
     ylabel={Score (\%)},
     symbolic x coords={BM25,TF-IDF,SBERT,RoBERTa,FGW,GED,LogReg,CCST},
@@ -350,7 +350,7 @@ w/o Calibration \& Fit (Prior) & 75.3 & 81.2 & 0.0 & 100.0 \\
 \end{table}
 
 \subsection{Retrieval, 7-Way Index Ablations, and Empirical Scaling}
-On overall corpus retrieval ranking, CCST Dual-View attains the highest \textbf{MRR of 0.2122} (ahead of BM25 0.2104, Sentence-BERT 0.1955, TF-IDF 0.1943, and Contriever 0.1739). Crucially, isolated on \textbf{Stratum 2 Cross-Domain Analogy queries}, CCST's Unsigned OT + Mechanism Index leads at \textbf{0.4674 MRR} and \textbf{0.4000 Recall@1}, beating BM25 (0.4324 / 0.3000) and TF-IDF (0.3987 / 0.3000).
+On overall corpus retrieval ranking, CCST Dual-View attains the highest \textbf{MRR of 0.2122} (ahead of BM25~\cite{b11} 0.2104, Sentence-BERT~\cite{b9} 0.1955, TF-IDF 0.1943, and Contriever~\cite{b10} 0.1739). Crucially, isolated on \textbf{Stratum 2 Cross-Domain Analogy queries}, CCST's Unsigned OT + Mechanism Index leads at \textbf{0.4674 MRR} and \textbf{0.4000 Recall@1}, beating BM25~\cite{b11} (0.4324 / 0.3000) and TF-IDF (0.3987 / 0.3000).
 
 Across the complete 7-configuration index ablation relative to exact top-10 search ($N=80$), the \textbf{Full Tri-Index Union} ($\mathcal{I}_{\text{sem}} \cup \mathcal{I}_{\text{graph}} \cup \mathcal{I}_{\text{ctx}}$) recovers \textbf{55.0\%} top-10 candidates while evaluating a mean of only \textbf{27.2} of 80 candidates, compared with \textbf{25.0\%} without $\mathcal{I}_{\text{graph}}$, \textbf{22.5\%} semantic-only, and \textbf{37.5\%} mechanism-only. Figure~\ref{fig:scaling} plots our measured runtime and candidate-pruning behavior from $N=100$ up to the full $N=2,054$ corpus: despite a \textbf{$20.5\times$} corpus expansion, mean retrieved candidates saturate gently ($k_{\text{eff}}: 26.6 \to 32.8$), end-to-end query latency shifts modestly (334.2\,ms to 419.0\,ms), peak Python memory remains \textbf{$13.71$\,MB}, and \textbf{98.4\%} of brute-force all-pair OT solves are avoided ($67,371$ indexed checks vs.\ $2,108,431$ exact pairs).
 
@@ -359,7 +359,7 @@ Across the complete 7-configuration index ablation relative to exact top-10 sear
 \begin{tikzpicture}
 \begin{axis}[
     width=\columnwidth,
-    height=4.4cm,
+    height=3.9cm,
     xlabel={Corpus Size $N$ (Documents)},
     ylabel={E2E Latency (ms) / Avoided (\%)},
     xmin=0, xmax=2200,
@@ -423,7 +423,7 @@ Styled in ASU Maroon (\texttt{\#8C1D40}) and Gold (\texttt{\#FFC627}), the web i
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{ui_context_proof.png}
+\includegraphics[width=0.88\columnwidth]{ui_context_proof.png}
 \caption{Web dashboard under \textit{Context Difference} (\textit{Metformin \& Blood Sugar}) with the Technical Proof drawer expanded, showing highlighted evidence spans, visual context-mismatch chips (\textit{Mouse Dish vs.\ Human Trial}), calibrated confidence bars, and the JSON Disagreement Certificate (\texttt{CERT-CTX-3C19}).}
 \label{fig:ui_context}
 \end{figure}
@@ -436,7 +436,7 @@ Styled in ASU Maroon (\texttt{\#8C1D40}) and Gold (\texttt{\#FFC627}), the web i
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{ui_contra.png}
+\includegraphics[width=0.88\columnwidth]{ui_contra.png}
 \caption{Verified \textit{True Contradiction} view (\textit{Aspirin \& Clotting}): compatible human 100\,mg scope chips turn green while opposite directional edges (\textit{Inhibits} vs.\ \textit{Increases}) elevate \texttt{CONTRADICTION\_CANDIDATE} (86.8\%) with certificate \texttt{CERT-84E14CDA}.}
 \label{fig:ui_contra}
 \end{figure}
@@ -445,14 +445,14 @@ Figure~\ref{fig:ui_analogy} demonstrates the \textit{Hidden Analogy} tab linking
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{ui_analogy.png}
+\includegraphics[width=0.88\columnwidth]{ui_analogy.png}
 \caption{\textit{Hidden Analogy} discovery linking computer security quorum thresholds to epidemiological herd-immunity cascades (92.4\% confidence) despite disjoint disciplinary terminology.}
 \label{fig:ui_analogy}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{ui_custom.png}
+\includegraphics[width=0.88\columnwidth]{ui_custom.png}
 \caption{Live interactive custom-claim mode parsing arbitrary two-sentence scientific abstracts in real time into causal polarity flows and context compatibility tags.}
 \label{fig:ui_custom}
 \end{figure}
@@ -473,11 +473,11 @@ Table~\ref{tab:team} details primary ownership and concrete implementation deliv
 \toprule
 \textbf{Team Member} & \textbf{Primary Ownership \& Delivered Modules} \\
 \midrule
-Shravan Krishna Vijay & Live PubMed/arXiv corpus ingestion (\texttt{fetch\_pubmed.py}, \texttt{fetch\_arxiv.py}), quality filters/MD5 deduplication, and BM25/TF-IDF/LDA classical baselines (\texttt{classical\_baselines/}). \\
+Vedang Vasant Avaghade & 4-stratum 65-family benchmark curation (\texttt{curate\_benchmark.py}), Krippendorff's $\alpha$, deletion-faithful Certificate Builder, grouped bootstrap evals (\texttt{phase6\_evaluation\_and\_experiments/}), discovery clustering, and interactive UI/CLI demos. \\
 Sri Harshith Goli & Dual-view CCST optimization formulation, log-stabilized Sinkhorn Frank-Wolfe solver (\texttt{ot\_solver.py}), role/edge cost matrices (\texttt{cost\_matrices.py}), and signed/unsigned unit tests. \\
+Shravan Krishna Vijay & Live PubMed/arXiv corpus ingestion (\texttt{fetch\_pubmed.py}, \texttt{fetch\_arxiv.py}), quality filters/MD5 deduplication, and BM25~\cite{b11}/TF-IDF/LDA~\cite{b12} classical baselines (\texttt{classical\_baselines/}). \\
 Subhash Shivaprasad & Provenance-linked multi-mechanism extractor (\texttt{extractor.py}), Pydantic causal/context schemas (\texttt{phase1\_foundation/}), Context Gate, and Privacy Gate pseudonymization (\texttt{privacy\_gate.py}). \\
 Tarun Kumar Bantupalli & Semantic, 2-hop WL mechanism, and context sparse indexes (\texttt{candidate\_retriever.py}), SOL GPU embedding script, 5-way classifier calibration (\texttt{classifier.py}), and scaling/memory benchmarks. \\
-Vedang Vasant Avaghade & 4-stratum 65-family benchmark curation (\texttt{curate\_benchmark.py}), Krippendorff's $\alpha$, deletion-faithful Certificate Builder, grouped bootstrap evals (\texttt{phase6\_evaluation\_and\_experiments/}), discovery clustering, and interactive UI/CLI demos. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -486,18 +486,18 @@ Vedang Vasant Avaghade & 4-stratum 65-family benchmark curation (\texttt{curate\
 We presented \textbf{Context-Conditioned Signed Partial Transport (CCST)}, an auditable end-to-end framework that separates genuine cross-domain causal analogies, true contradiction candidates, contextual heterogeneity, and insufficient comparability across scientific literature. Through local multi-mechanism provenance extraction, context-gated dual-view partial Fused Gromov-Wasserstein alignment, tri-index candidate pruning, selective abstention, and minimal disagreement certificates, CCST achieves \textbf{84.7\% Macro-F1}, \textbf{0.0\% false contradictions}, and \textbf{100.0\% analogy recall} on held-out SOL A100 GPU evaluations while pruning $98.4\%$ of brute-force comparisons across 2,054 real papers. All 42 regression tests pass cleanly, and the interactive web dashboard and CLI certificate inspector provide transparent decision verification for researchers. All source code, frozen datasets, GPU evaluation logs, and interactive demos are archived at \url{https://github.com/Vedang1308/Causal_Alignment_for_Scientific_Literature}. Future work will incorporate neural relation extractors trained over full-text methods tables and budgeted curvature-guided expert review.
 
 \begin{thebibliography}{00}
-\bibitem{b1} H. B. Kang, X. Qian, T. Hope, D. Shahaf, J. Chan, and A. Kittur, ``Augmenting scientific creativity with an analogical search engine,'' \textit{ACM Trans. Computer-Human Interaction}, vol. 29, no. 6, 2022.
-\bibitem{b2} W. Xiang, C. Liu, and B. Wang, ``Modeling document causal structure with a hypergraph for event causality identification,'' \textit{Neural Networks}, vol. 184, p. 107080, 2025.
-\bibitem{b3} T. Vayer, L. Chapel, R. Flamary, R. Tavenard, and N. Courty, ``Fused Gromov-Wasserstein distance for structured objects,'' \textit{Algorithms}, vol. 13, no. 9, p. 212, 2020.
-\bibitem{b4} J. Yang, M. Labeau, and F. d'Alch\'e-Buc, ``Exploiting edge features in graph-based learning with Fused Network Gromov-Wasserstein distance,'' \textit{Trans. Machine Learning Research (TMLR)}, 2024.
-\bibitem{b5} D. H. Nguyen and K. Tsuda, ``On a linear fused Gromov-Wasserstein distance for graph structured data,'' \textit{Pattern Recognition}, vol. 138, p. 109351, 2023.
-\bibitem{b6} G. Rosemblat, M. Fiszman, D. Shin, and H. Kilicoglu, ``Towards a characterization of apparent contradictions in the biomedical literature using context analysis,'' \textit{J. Biomedical Informatics}, vol. 98, p. 103275, 2019.
-\bibitem{b7} Y. Tian, Z. Lubberts, and M. Weber, ``Curvature-based clustering on graphs,'' \textit{J. Machine Learning Research (JMLR)}, vol. 26, no. 52, pp. 1--67, 2025.
-\bibitem{b8} Y. Ashkenazi, E. Harari, R. Y. Imra, N. Abudarham, D. Cohen, and Y. Louzoun, ``D2CS-Documents graph clustering using LLM supervision,'' in \textit{Findings of EMNLP}, 2025, pp. 23606--23623.
-\bibitem{b9} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \textit{Proc. EMNLP-IJCNLP}, 2019, pp. 3982--3992.
-\bibitem{b10} G. Izacard, M. Caron, L. Hosseini, S. Riedel, P. Bojanowski, A. Joulin, and E. Grave, ``Unsupervised dense information retrieval with contrastive learning,'' \textit{TMLR}, 2022.
-\bibitem{b11} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' \textit{Foundations and Trends in Information Retrieval}, vol. 3, no. 4, pp. 333--389, 2009.
-\bibitem{b12} D. M. Blei, A. Y. Ng, and M. I. Jordan, ``Latent Dirichlet allocation,'' \textit{JMLR}, vol. 3, pp. 993--1022, 2003.
+\bibitem{b1} H. B. Kang, X. Qian, T. Hope, D. Shahaf, J. Chan, and A. Kittur, ``Augmenting scientific creativity with an analogical search engine,'' \textit{ACM Trans. Computer-Human Interaction (TOCHI)}, vol. 29, no. 6, Art. 39, pp. 1--36, 2022. [Online]. Available: \url{https://doi.org/10.1145/3530013}
+\bibitem{b2} W. Xiang, C. Liu, and B. Wang, ``Modeling document causal structure with a hypergraph for event causality identification,'' \textit{Neural Networks}, vol. 184, p. 107080, 2025. [Online]. Available: \url{https://doi.org/10.1016/j.neunet.2024.107080}
+\bibitem{b3} T. Vayer, L. Chapel, R. Flamary, R. Tavenard, and N. Courty, ``Fused Gromov-Wasserstein distance for structured objects,'' \textit{Algorithms}, vol. 13, no. 9, p. 212, 2020. [Online]. Available: \url{https://doi.org/10.3390/a13090212}
+\bibitem{b4} J. Yang, M. Labeau, and F. d'Alch\'e-Buc, ``Exploiting edge features in graph-based learning with Fused Network Gromov-Wasserstein distance,'' \textit{Trans. Machine Learning Research (TMLR)}, 2024. [Online]. Available: \url{https://openreview.net/forum?id=8uCNtJ2Fmo}
+\bibitem{b5} D. H. Nguyen and K. Tsuda, ``On a linear fused Gromov-Wasserstein distance for graph structured data,'' \textit{Pattern Recognition}, vol. 138, p. 109351, 2023. [Online]. Available: \url{https://doi.org/10.1016/j.patcog.2023.109351}
+\bibitem{b6} G. Rosemblat, M. Fiszman, D. Shin, and H. Kilicoglu, ``Towards a characterization of apparent contradictions in the biomedical literature using context analysis,'' \textit{J. Biomedical Informatics}, vol. 98, p. 103275, 2019. [Online]. Available: \url{https://doi.org/10.1016/j.jbi.2019.103275}
+\bibitem{b7} Y. Tian, Z. Lubberts, and M. Weber, ``Curvature-based clustering on graphs,'' \textit{J. Machine Learning Research (JMLR)}, vol. 26, no. 52, pp. 1--67, 2025. [Online]. Available: \url{https://jmlr.org/papers/v26/24-0781.html}
+\bibitem{b8} Y. Ashkenazi, E. Harari, R. Y. Imra, N. Abudarham, D. Cohen, and Y. Louzoun, ``D2CS - Documents graph clustering using LLM supervision,'' in \textit{Findings of EMNLP}, pp. 23606--23623, 2025. [Online]. Available: \url{https://doi.org/10.18653/v1/2025.findings-emnlp.1283}
+\bibitem{b9} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \textit{Proc. EMNLP-IJCNLP}, 2019, pp. 3982--3992. [Online]. Available: \url{https://doi.org/10.18653/v1/D19-1410}
+\bibitem{b10} G. Izacard, M. Caron, L. Hosseini, S. Riedel, P. Bojanowski, A. Joulin, and E. Grave, ``Unsupervised dense information retrieval with contrastive learning,'' \textit{Trans. Machine Learning Research (TMLR)}, 2022. [Online]. Available: \url{https://openreview.net/forum?id=jKN1pXi7b0}
+\bibitem{b11} S. Robertson and H. Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' \textit{Foundations and Trends in Information Retrieval}, vol. 3, no. 4, pp. 333--389, 2009. [Online]. Available: \url{https://doi.org/10.1561/1500000019}
+\bibitem{b12} D. M. Blei, A. Y. Ng, and M. I. Jordan, ``Latent Dirichlet allocation,'' \textit{J. Machine Learning Research (JMLR)}, vol. 3, pp. 993--1022, 2003. [Online]. Available: \url{https://www.jmlr.org/papers/volume3/blei03a/blei03a.pdf}
 \end{thebibliography}
 
 \end{document}
